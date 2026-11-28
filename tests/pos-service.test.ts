@@ -12,10 +12,13 @@ import {
   createUser,
   deleteCategory,
   deleteCompany,
+  deleteBranch,
   deleteCustomer,
   deleteProduct,
+  deleteUser,
   exportSystemBackup,
   getBranchesWithTerminals,
+  saveBranchAndTerminal,
   getBusinessSettings,
   getCategories,
   getCompanies,
@@ -556,6 +559,95 @@ describe('Multi-Branch POS & FBR Integration Service', () => {
 
     const usersAfter = getUsers(db);
     assert.ok(!usersAfter.some((u) => u.company_code === 'TEST-CO'));
+  });
+
+  it('enforces smart safe deletion rules for user accounts', () => {
+    const db = createInMemoryDb(true);
+
+    // 1. Root user 'faisal' cannot be deleted
+    assert.throws(
+      () => deleteUser(db, 1, 'SUPER_ADMIN', 'faisal'),
+      /Cannot delete the root platform Super Admin/
+    );
+
+    // 2. Active user cannot delete their own session account
+    const users = getUsers(db);
+    const cashier = users.find((u) => u.username === 'cashier.timergara')!;
+    assert.throws(
+      () => deleteUser(db, cashier.id, 'CASHIER', 'cashier.timergara', 'SEASTONE'),
+      /cannot delete your own active session/
+    );
+
+    // 3. Company Admin cannot delete staff of another company
+    const newCoUser = createUser(db, {
+      username: 'other.user',
+      full_name: 'Other User',
+      password: 'password123',
+      role: 'CASHIER',
+      branch_id: null,
+      company_code: 'OTHER-CO',
+    });
+    assert.throws(
+      () => deleteUser(db, newCoUser.id, 'ADMIN', 'admin.timergara', 'SEASTONE'),
+      /Unauthorized: You can only delete staff members belonging to your own company/
+    );
+
+    // 4. Super Admin can delete a user with no transactions
+    const result = deleteUser(db, newCoUser.id, 'SUPER_ADMIN', 'faisal');
+    assert.equal(result.success, true);
+    assert.equal(result.deleted_username, 'other.user');
+
+    const afterUsers = getUsers(db);
+    assert.ok(!afterUsers.some((u) => u.id === newCoUser.id));
+  });
+
+  it('enforces smart safe deletion rules for branch outlets', () => {
+    const db = createInMemoryDb(true);
+    const { branches } = getBranchesWithTerminals(db);
+    const mainBranch = branches.find((b) => b.id === 1)!;
+    const secondaryBranch = branches.find((b) => b.id === 2)!;
+
+    // 1. Cannot delete main headquarters branch (id <= 1)
+    assert.throws(
+      () => deleteBranch(db, mainBranch.id, 'SUPER_ADMIN', 'faisal'),
+      /Cannot delete the primary/
+    );
+
+    // 2. Non-super admin cannot delete branch
+    assert.throws(
+      () => deleteBranch(db, secondaryBranch.id, 'ADMIN', 'admin.timergara'),
+      /Unauthorized: Only Platform Super Admin/
+    );
+
+    // 3. Branch with invoices cannot be deleted (Audit Guard)
+    assert.throws(
+      () => deleteBranch(db, secondaryBranch.id, 'SUPER_ADMIN', 'faisal'),
+      /Cannot delete branch because it has/
+    );
+
+    // 4. Provision a branch without invoices, then Super Admin can delete it cleanly
+    const created = saveBranchAndTerminal(db, {
+      code: 'TEST-BR',
+      name: 'Test Branch',
+      address: 'Test Address',
+      phone: '0300-1111111',
+      company_code: 'SEASTONE',
+      terminalCode: 'TEST-TERM',
+      invoicePrefix: 'TT',
+      fbrPosId: '999999',
+      fbrToken: 'TEST-TOKEN',
+      fbrMode: 'MOCK',
+    });
+    const testBranch = created.branches.find((b) => b.code === 'TEST-BR')!;
+    const delResult = deleteBranch(db, testBranch.id, 'SUPER_ADMIN', 'faisal');
+    assert.ok(Array.isArray(delResult.branches));
+    assert.ok(!delResult.branches.some((b) => b.id === testBranch.id));
+    assert.ok(!delResult.terminals.some((t) => t.branch_id === testBranch.id));
+
+    // Verify branch and its terminal are deleted from DB
+    const { branches: afterBranches, terminals: afterTerminals } = getBranchesWithTerminals(db);
+    assert.ok(!afterBranches.some((b) => b.id === testBranch.id));
+    assert.ok(!afterTerminals.some((t) => t.branch_id === testBranch.id));
   });
 });
 

@@ -986,6 +986,68 @@ export function updateUser(
   return updated;
 }
 
+export function deleteUser(
+  db: DatabaseSync,
+  id: number,
+  requestingRole?: string,
+  requestingUser?: string,
+  requestingCompany?: string
+): { success: boolean; deleted_id: number; deleted_username: string } {
+  if (!id || id <= 0) {
+    throw new Error('Valid user ID is required.');
+  }
+
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as any;
+  if (!target) {
+    throw new Error('User not found.');
+  }
+
+  const targetUsername = String(target.username || '').toLowerCase().trim();
+  const targetCompany = String(target.company_code || 'SEASTONE').trim();
+
+  if (targetUsername === 'faisal' || target.id === 1) {
+    throw new Error('Cannot delete the root platform Super Admin account.');
+  }
+
+  if (requestingUser && requestingUser.toLowerCase().trim() === targetUsername) {
+    throw new Error('You cannot delete your own active session account.');
+  }
+
+  const isReqSuperAdmin =
+    (requestingRole || '').toUpperCase() === 'SUPER_ADMIN' ||
+    (requestingUser || '').toLowerCase() === 'faisal';
+
+  if (!isReqSuperAdmin) {
+    const reqCompany = (requestingCompany || 'SEASTONE').trim();
+    if (targetCompany.toLowerCase() !== reqCompany.toLowerCase()) {
+      throw new Error('Unauthorized: You can only delete staff members belonging to your own company entity.');
+    }
+  }
+
+  try {
+    const saleCount = (db.prepare('SELECT COUNT(*) as c FROM invoices WHERE user_id = ?').get(id) as any)?.c || 0;
+    if (saleCount > 0) {
+      throw new Error(`Cannot permanently delete this cashier because they have ${saleCount} recorded sales invoices in the ledger. Please disable the account instead to preserve financial audit history.`);
+    }
+  } catch (err: any) {
+    if (err?.message?.includes('Cannot permanently delete this cashier')) {
+      throw err;
+    }
+  }
+
+  try {
+    db.prepare('DELETE FROM user_rights WHERE user_id = ?').run(id);
+  } catch {}
+
+  db.prepare('DELETE FROM users WHERE id = ?').run(id);
+
+  return {
+    success: true,
+    deleted_id: id,
+    deleted_username: target.username,
+  };
+}
+
 export function exportSystemBackup(db: DatabaseSync) {
   return {
     exported_at: getLocalIsoDateTime(),
@@ -2467,5 +2529,43 @@ export function saveBranchAndTerminal(
 
     return getBranchesWithTerminals(db);
   });
+}
+
+export function deleteBranch(
+  db: DatabaseSync,
+  branchId: number,
+  requestingRole?: string,
+  requestingUser?: string
+): { branches: Branch[]; terminals: PosTerminal[] } {
+  if (branchId <= 1) {
+    throw new Error('Cannot delete the primary main headquarters outlet.');
+  }
+
+  const reqRole = (requestingRole || '').toUpperCase();
+  const reqUser = (requestingUser || '').toLowerCase();
+  if (reqRole !== 'SUPER_ADMIN' && reqUser !== 'faisal') {
+    throw new Error('Unauthorized: Only Platform Super Admin (Faisal) is authorized to delete branches.');
+  }
+
+  try {
+    const salesCount = (db.prepare('SELECT COUNT(*) as c FROM invoices WHERE branch_id = ?').get(branchId) as any)?.c || 0;
+    if (salesCount > 0) {
+      throw new Error(`Cannot delete branch because it has ${salesCount} recorded sales invoices in the ledger. Please disable it instead to protect financial audit history.`);
+    }
+  } catch (err: any) {
+    if (err?.message?.includes('Cannot delete branch because it has')) {
+      throw err;
+    }
+  }
+
+  withTransaction(db, () => {
+    db.prepare('DELETE FROM pos_terminals WHERE branch_id = ?').run(branchId);
+    db.prepare('DELETE FROM customers WHERE branch_id = ?').run(branchId);
+    db.prepare('DELETE FROM branch_inventory WHERE branch_id = ?').run(branchId);
+    db.prepare('UPDATE users SET branch_id = 1 WHERE branch_id = ?').run(branchId);
+    db.prepare('DELETE FROM branches WHERE id = ?').run(branchId);
+  });
+
+  return getBranchesWithTerminals(db);
 }
 

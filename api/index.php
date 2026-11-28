@@ -388,11 +388,30 @@ try {
             if ($action === 'branch_terminal') {
                 json_out(mysql_save_branch_and_terminal($pdo, $data));
             }
+            if ($action === 'delete_branch') {
+                $id = (int)($data['id'] ?? 0);
+                if ($id <= 1) {
+                    json_out(['error' => 'Cannot delete the primary main outlet'], 400);
+                }
+                $reqRole = (string)($data['requestingRole'] ?? '');
+                $reqUser = (string)($data['requestingUser'] ?? '');
+                json_out(mysql_delete_branch($pdo, $id, $reqRole, $reqUser));
+            }
             if ($action === 'user') {
                 json_out(['user' => mysql_create_user($pdo, $data)], 201);
             }
             if ($action === 'user_update') {
                 json_out(['user' => mysql_update_user($pdo, $data)]);
+            }
+            if ($action === 'delete_user') {
+                $id = (int)($data['id'] ?? 0);
+                if ($id <= 0) {
+                    json_out(['error' => 'Valid user ID is required'], 400);
+                }
+                $reqRole = (string)($data['requestingRole'] ?? '');
+                $reqUser = (string)($data['requestingUser'] ?? '');
+                $reqCompany = (string)($data['requestingCompany'] ?? '');
+                json_out(mysql_delete_user($pdo, $id, $reqRole, $reqUser, $reqCompany));
             }
             if ($action === 'save_user_rights') {
                 $userId = (int)($data['user_id'] ?? 0);

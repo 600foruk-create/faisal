@@ -27,6 +27,7 @@ import {
   ShieldCheck,
   Store,
   Terminal,
+  Trash2,
   User,
   X,
 } from 'lucide-react';
@@ -84,11 +85,17 @@ export function BranchesCountersModal() {
   const [tMode, setTMode] = useState<FbrMode>('MOCK');
   const [saving, setSaving] = useState(false);
 
+  // Delete Branch Confirmation Modal
+  const [branchToDelete, setBranchToDelete] = useState<Branch | null>(null);
+  const [deletingBranch, setDeletingBranch] = useState(false);
+
   // Keyboard shortcut: ESC to close
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showDrawer) {
+        if (branchToDelete) {
+          setBranchToDelete(null);
+        } else if (showDrawer) {
           setShowDrawer(false);
         } else {
           closeBranchesCountersModal();
@@ -97,7 +104,7 @@ export function BranchesCountersModal() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [closeBranchesCountersModal, showDrawer]);
+  }, [closeBranchesCountersModal, showDrawer, branchToDelete]);
 
   const showToast = useCallback((text: string, type: 'success' | 'error' = 'success') => {
     setToastMessage({ text, type });
@@ -226,6 +233,40 @@ export function BranchesCountersModal() {
       showToast('Error saving branch and terminal configuration', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Permanently Delete Branch
+  const handleConfirmDeleteBranch = async () => {
+    if (!branchToDelete) return;
+    setDeletingBranch(true);
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete_branch',
+          data: {
+            id: branchToDelete.id,
+            requestingRole: activeUser?.role,
+            requestingUser: activeUser?.username,
+          },
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to delete branch outlet');
+      }
+
+      await reloadContext();
+      showToast(`Branch "${branchToDelete.name}" deleted successfully!`, 'success');
+      setBranchToDelete(null);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error deleting branch';
+      showToast(msg, 'error');
+    } finally {
+      setDeletingBranch(false);
     }
   };
 
@@ -575,14 +616,32 @@ export function BranchesCountersModal() {
                                 </span>
                               </td>
                               <td className="no-print px-3 py-2.5 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenEditBranch(b)}
-                                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition"
-                                >
-                                  <Edit className="h-3 w-3 text-sky-600" />
-                                  <span>Edit</span>
-                                </button>
+                                <div className="flex items-center justify-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenEditBranch(b)}
+                                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition"
+                                  >
+                                    <Edit className="h-3 w-3 text-sky-600" />
+                                    <span>Edit</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setBranchToDelete(b)}
+                                    disabled={!isSuperAdmin || b.id === 1}
+                                    title={
+                                      b.id === 1
+                                        ? 'Primary Main Headquarters Outlet cannot be deleted'
+                                        : !isSuperAdmin
+                                        ? 'Only Platform Super Admin can delete branches'
+                                        : 'Delete Branch Outlet'
+                                    }
+                                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 hover:border-rose-300 transition disabled:cursor-not-allowed disabled:opacity-40"
+                                  >
+                                    <Trash2 className="h-3 w-3 text-rose-600" />
+                                    <span>Delete</span>
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -976,6 +1035,71 @@ export function BranchesCountersModal() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* DELETE BRANCH CONFIRMATION DIALOG MODAL                                  */}
+      {/* ========================================================================= */}
+      {branchToDelete && (
+        <div className="fixed inset-0 z-70 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-700/80 animate-in fade-in zoom-in-95 duration-150">
+            {/* Executive Midnight Navy Warning Header */}
+            <div className="flex select-none items-center justify-between border-b border-slate-800 bg-gradient-to-r from-[#0a1829] via-[#0f243e] to-[#0a1829] px-4 py-3 text-white rounded-t-2xl">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/20 ring-1 ring-rose-400/30">
+                  <ShieldAlert className="h-5 w-5 text-rose-400" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold tracking-wide text-white">Delete Branch Outlet</h3>
+                    <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-300 ring-1 ring-rose-400/30">
+                      Super Admin Guard
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">Permanently de-provision branch location and POS counters</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBranchToDelete(null)}
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-500/20 hover:text-rose-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 text-xs text-slate-600">
+              <p>Are you sure you want to permanently delete the following branch outlet?</p>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+                <div className="font-extrabold text-slate-900 text-sm">{branchToDelete.display_name}</div>
+                <div className="text-slate-500 font-medium">
+                  Code: <span className="font-bold text-slate-700">{branchToDelete.code}</span> | Short Name: {branchToDelete.name}
+                </div>
+              </div>
+              <div className="rounded-lg bg-amber-50 p-2.5 text-[11px] text-amber-800 border border-amber-200">
+                <span className="font-bold">Caution:</span> Primary headquarters cannot be deleted. Any active POS terminal configured on this branch will be permanently removed.
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-4 mt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setBranchToDelete(null)}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDeleteBranch}
+                  disabled={deletingBranch}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50 shadow-xs transition"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{deletingBranch ? 'Deleting...' : 'Yes, Delete Branch'}</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

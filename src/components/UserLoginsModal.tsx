@@ -24,6 +24,7 @@ import {
   SlidersHorizontal,
   Store,
   Terminal,
+  Trash2,
   User,
   UserCheck,
   UserPlus,
@@ -77,6 +78,10 @@ export function UserLoginsModal() {
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // Delete User Confirmation Modal
+  const [userToDelete, setUserToDelete] = useState<UserSummary | null>(null);
+  const [deletingUser, setDeletingUser] = useState(false);
+
   // Check if current user is Platform Super Admin
   const isSuperAdmin = useMemo(() => {
     if (!activeUser) return false;
@@ -99,7 +104,9 @@ export function UserLoginsModal() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showDrawer) {
+        if (userToDelete) {
+          setUserToDelete(null);
+        } else if (showDrawer) {
           setShowDrawer(false);
         } else {
           closeUserLoginsModal();
@@ -108,7 +115,7 @@ export function UserLoginsModal() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [closeUserLoginsModal, showDrawer]);
+  }, [closeUserLoginsModal, showDrawer, userToDelete]);
 
   // Current user's company code
   const currentCompanyCode = activeUser?.company_code || 'SEASTONE';
@@ -258,6 +265,41 @@ export function UserLoginsModal() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to update user status';
       showToast(msg, 'error');
+    }
+  };
+
+  // Permanently Delete User
+  const handleConfirmDeleteUser = async () => {
+    if (!userToDelete) return;
+    setDeletingUser(true);
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete_user',
+          data: {
+            id: userToDelete.id,
+            requestingRole: activeUser?.role,
+            requestingUser: activeUser?.username,
+            requestingCompany: activeUser?.company_code || 'SEASTONE',
+          },
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to delete user account');
+      }
+
+      await reloadContext();
+      showToast(`Staff account "${userToDelete.username}" deleted successfully!`, 'success');
+      setUserToDelete(null);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error deleting user';
+      showToast(msg, 'error');
+    } finally {
+      setDeletingUser(false);
     }
   };
 
@@ -835,11 +877,26 @@ export function UserLoginsModal() {
                                     title={u.is_active === 1 ? 'Disable Account' : 'Activate Account'}
                                     className={`cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-bold shadow-2xs transition disabled:cursor-not-allowed disabled:opacity-40 ${
                                       u.is_active === 1
-                                        ? 'border-rose-200 bg-white text-rose-600 hover:bg-rose-50'
+                                        ? 'border-amber-200 bg-white text-amber-700 hover:bg-amber-50'
                                         : 'border-emerald-200 bg-white text-emerald-600 hover:bg-emerald-50'
                                     }`}
                                   >
                                     {u.is_active === 1 ? 'Disable' : 'Enable'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setUserToDelete(u)}
+                                    disabled={isCurrentUser || u.username.toLowerCase() === 'faisal' || u.id === 1}
+                                    title={
+                                      u.username.toLowerCase() === 'faisal' || u.id === 1
+                                        ? 'Platform Super Admin cannot be deleted'
+                                        : isCurrentUser
+                                        ? 'Cannot delete currently active logged in account'
+                                        : 'Permanently Delete Staff Account'
+                                    }
+                                    className="cursor-pointer rounded-lg border border-rose-200 bg-white px-2 py-1 text-[11px] font-bold text-rose-600 shadow-2xs hover:border-rose-300 hover:bg-rose-50 transition disabled:cursor-not-allowed disabled:opacity-40"
+                                  >
+                                    Delete
                                   </button>
                                 </div>
                               </td>
@@ -1404,6 +1461,89 @@ export function UserLoginsModal() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* ========================================================================= */}
+      {/* DELETE USER CONFIRMATION MODAL (EXECUTIVE MIDNIGHT NAVY THEME)             */}
+      {/* ========================================================================= */}
+      {userToDelete && (
+        <div className="fixed inset-0 z-70 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-700/80 animate-in fade-in zoom-in-95 duration-150">
+            {/* Executive Midnight Navy Warning Header */}
+            <div className="flex select-none items-center justify-between border-b border-slate-800 bg-gradient-to-r from-[#0a1829] via-[#0f243e] to-[#0a1829] px-4 py-3 text-white rounded-t-2xl">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/20 ring-1 ring-rose-400/30">
+                  <ShieldAlert className="h-5 w-5 text-rose-400" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold tracking-wide text-white">
+                      Delete Staff Account
+                    </h3>
+                    <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-300 ring-1 ring-rose-400/30">
+                      Permanent Removal
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Remove user login credentials and security permissions
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUserToDelete(null)}
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-500/20 hover:text-rose-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 text-xs text-slate-600">
+              <p>
+                Are you sure you want to permanently delete the following staff user login?
+              </p>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-extrabold text-slate-900 text-sm">
+                    {userToDelete.full_name}
+                  </span>
+                  <span className="rounded-md bg-slate-200 px-2 py-0.5 font-mono text-xs font-bold text-slate-800">
+                    {userToDelete.username}
+                  </span>
+                </div>
+                <div className="text-slate-500 font-medium">
+                  Role: <span className="font-bold text-slate-700">{userToDelete.role}</span> | Branch: {userToDelete.branch_name || 'All Outlets (HQ)'}
+                </div>
+                <div className="text-slate-500">
+                  Company: <span className="font-semibold text-slate-700">{userToDelete.company_code || 'SEASTONE'}</span>
+                </div>
+              </div>
+
+              <div className="rounded-lg bg-amber-50 p-2.5 text-[11px] text-amber-800 border border-amber-200">
+                <span className="font-bold">Caution:</span> This action permanently erases the login account. If you only wish to temporarily block login access, use the Disable button instead.
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-4 mt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setUserToDelete(null)}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDeleteUser}
+                  disabled={deletingUser}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50 shadow-xs transition"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{deletingUser ? 'Deleting...' : 'Yes, Delete Staff Account'}</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

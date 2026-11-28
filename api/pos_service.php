@@ -786,6 +786,65 @@ function mysql_update_user(PDO $pdo, array $input): array
     throw new RuntimeException('User not found');
 }
 
+function mysql_delete_user(PDO $pdo, int $id, string $reqRole = '', string $reqUser = '', string $reqCompany = ''): array
+{
+    if ($id <= 0) {
+        throw new RuntimeException('Valid user ID is required.');
+    }
+
+    $stmt = $pdo->prepare('SELECT * FROM users WHERE id = ?');
+    $stmt->execute([$id]);
+    $target = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$target) {
+        throw new RuntimeException('User not found.');
+    }
+
+    $targetUsername = strtolower(trim((string)$target['username']));
+    $targetCompany = trim((string)($target['company_code'] ?: 'SEASTONE'));
+
+    if ($targetUsername === 'faisal' || $target['id'] == 1) {
+        throw new RuntimeException('Cannot delete the root platform Super Admin account.');
+    }
+
+    if ($reqUser !== '' && strtolower(trim($reqUser)) === $targetUsername) {
+        throw new RuntimeException('You cannot delete your own active session account.');
+    }
+
+    $isReqSuperAdmin = ($reqRole === 'SUPER_ADMIN' || strtolower(trim($reqUser)) === 'faisal');
+    if (!$isReqSuperAdmin) {
+        $reqCompanyClean = trim($reqCompany ?: 'SEASTONE');
+        if (strcasecmp($targetCompany, $reqCompanyClean) !== 0) {
+            throw new RuntimeException('Unauthorized: You can only delete staff members belonging to your own company entity.');
+        }
+    }
+
+    try {
+        $chkStmt = $pdo->prepare('SELECT COUNT(*) FROM invoices WHERE user_id = ?');
+        $chkStmt->execute([$id]);
+        $saleCount = (int)$chkStmt->fetchColumn();
+        if ($saleCount > 0) {
+            throw new RuntimeException('Cannot permanently delete this cashier because they have ' . $saleCount . ' recorded sales invoices in the ledger. Please disable the account instead to preserve financial audit history.');
+        }
+    } catch (Throwable $e) {
+        if (strpos($e->getMessage(), 'Cannot permanently delete this cashier') !== false) {
+            throw $e;
+        }
+    }
+
+    try {
+        $pdo->prepare('DELETE FROM user_rights WHERE user_id = ?')->execute([$id]);
+    } catch (Throwable $e) {}
+
+    $del = $pdo->prepare('DELETE FROM users WHERE id = ?');
+    $del->execute([$id]);
+
+    return [
+        'success' => true,
+        'deleted_id' => $id,
+        'deleted_username' => $target['username'],
+    ];
+}
+
 function mysql_export_system_backup(PDO $pdo): array
 {
     $bt = mysql_get_branches_with_terminals($pdo);
@@ -2551,6 +2610,47 @@ function mysql_save_branch_and_terminal(PDO $pdo, array $input): array
             ]);
         }
 
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+
+    return mysql_get_branches_with_terminals($pdo);
+}
+
+function mysql_delete_branch(PDO $pdo, int $branchId, string $reqRole = '', string $reqUser = ''): array
+{
+    if ($branchId <= 1) {
+        throw new RuntimeException('Cannot delete the primary main headquarters outlet.');
+    }
+
+    $reqRoleClean = strtoupper(trim($reqRole));
+    $reqUserClean = strtolower(trim($reqUser));
+    if ($reqRoleClean !== 'SUPER_ADMIN' && $reqUserClean !== 'faisal') {
+        throw new RuntimeException('Unauthorized: Only Platform Super Admin (Faisal) is authorized to delete branches.');
+    }
+
+    try {
+        $chk = $pdo->prepare('SELECT COUNT(*) FROM invoices WHERE branch_id = ?');
+        $chk->execute([$branchId]);
+        $salesCount = (int)$chk->fetchColumn();
+        if ($salesCount > 0) {
+            throw new RuntimeException('Cannot delete branch because it has ' . $salesCount . ' recorded sales invoices in the ledger. Please disable it instead to protect financial audit history.');
+        }
+    } catch (Throwable $e) {
+        if (strpos($e->getMessage(), 'Cannot delete branch because it has') !== false) {
+            throw $e;
+        }
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare('DELETE FROM pos_terminals WHERE branch_id = ?')->execute([$branchId]);
+        $pdo->prepare('DELETE FROM customers WHERE branch_id = ?')->execute([$branchId]);
+        $pdo->prepare('DELETE FROM branch_inventory WHERE branch_id = ?')->execute([$branchId]);
+        $pdo->prepare('UPDATE users SET branch_id = 1 WHERE branch_id = ?')->execute([$branchId]);
+        $pdo->prepare('DELETE FROM branches WHERE id = ?')->execute([$branchId]);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();

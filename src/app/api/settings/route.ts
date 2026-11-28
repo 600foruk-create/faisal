@@ -4,7 +4,9 @@ import { getDb } from '../../../lib/db.ts';
 import {
   clearAllTransactions,
   createUser,
+  deleteBranch,
   deleteCompanyTenant,
+  deleteUser,
   exportSystemBackup,
   getBranchesWithTerminals,
   getBusinessSettings,
@@ -84,6 +86,8 @@ export async function POST(req: NextRequest) {
         }
       | { action: 'save_user_rights'; data: { user_id: number; permissions: Record<string, boolean> } }
       | { action: 'delete_company'; data: { id?: number; code?: string; company_code?: string; requestingRole?: string; requestingUser?: string } }
+      | { action: 'delete_branch'; data: { id: number; requestingRole?: string; requestingUser?: string } }
+      | { action: 'delete_user'; data: { id: number; requestingRole?: string; requestingUser?: string; requestingCompany?: string } }
       | { action: 'clear_transactions'; data?: { confirm?: string } };
 
     const db = getDb();
@@ -118,6 +122,16 @@ export async function POST(req: NextRequest) {
       const res = saveBranchAndTerminal(db, body.data);
       return jsonOk(res);
     }
+    if (body.action === 'delete_branch') {
+      const id = Number(body.data?.id ?? 0);
+      const res = deleteBranch(
+        db,
+        id,
+        body.data?.requestingRole,
+        body.data?.requestingUser
+      );
+      return jsonOk(res);
+    }
     if (body.action === 'user') {
       const user = createUser(db, body.data);
       return jsonOk({ user }, 201);
@@ -125,6 +139,17 @@ export async function POST(req: NextRequest) {
     if (body.action === 'user_update') {
       const user = updateUser(db, body.data);
       return jsonOk({ user });
+    }
+    if (body.action === 'delete_user') {
+      const id = Number(body.data?.id ?? 0);
+      const res = deleteUser(
+        db,
+        id,
+        body.data?.requestingRole,
+        body.data?.requestingUser,
+        body.data?.requestingCompany
+      );
+      return jsonOk(res);
     }
     if (body.action === 'save_user_rights') {
       const res = saveUserRights(db, Number(body.data?.user_id), body.data?.permissions ?? {});
