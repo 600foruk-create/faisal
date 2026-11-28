@@ -79,11 +79,14 @@ export function UserLoginsModal() {
 
   // Check if current user is Platform Super Admin
   const isSuperAdmin = useMemo(() => {
-    if (!activeUser) return true;
+    if (!activeUser) return false;
+    // Any user belonging to another company is strictly a Company Admin / user, NOT platform super admin
+    if (activeUser.company_code && activeUser.company_code !== 'SEASTONE') {
+      return false;
+    }
     return (
       activeUser.role === 'SUPER_ADMIN' ||
-      activeUser.username.toLowerCase() === 'faisal' ||
-      activeUser.username.toLowerCase() === 'admin'
+      activeUser.username.toLowerCase() === 'faisal'
     );
   }, [activeUser]);
 
@@ -107,9 +110,20 @@ export function UserLoginsModal() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [closeUserLoginsModal, showDrawer]);
 
+  // Current user's company code
+  const currentCompanyCode = activeUser?.company_code || 'SEASTONE';
+
+  // Scoped users: Super Admin sees all companies; Company Admin ONLY sees their company's users
+  const scopedUsers = useMemo(() => {
+    if (isSuperAdmin) {
+      return users;
+    }
+    return users.filter((u) => (u.company_code || 'SEASTONE') === currentCompanyCode);
+  }, [users, isSuperAdmin, currentCompanyCode]);
+
   // Filtered users by search query and dropdown filters
   const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
+    return scopedUsers.filter((u) => {
       if (roleFilter !== 'ALL' && u.role !== roleFilter) return false;
       if (branchFilter !== 'ALL') {
         if (branchFilter === 'NONE' && u.branch_id !== null) return false;
@@ -128,14 +142,13 @@ export function UserLoginsModal() {
         (u.branch_name && u.branch_name.toLowerCase().includes(q))
       );
     });
-  }, [users, searchQuery, roleFilter, branchFilter, statusFilter]);
+  }, [scopedUsers, searchQuery, roleFilter, branchFilter, statusFilter]);
 
   // KPI Metrics
-  const totalUsers = users.length;
-  const adminCount = users.filter((u) => u.role === 'ADMIN' || u.role === 'SUPER_ADMIN').length;
-  const cashierCount = users.filter((u) => u.role === 'CASHIER').length;
-  const managerCount = users.filter((u) => u.role === 'MANAGER').length;
-  const activeCount = users.filter((u) => u.is_active === 1).length;
+  const totalUsers = scopedUsers.length;
+  const adminCount = scopedUsers.filter((u) => u.role === 'ADMIN' || u.role === 'SUPER_ADMIN').length;
+  const cashierCount = scopedUsers.filter((u) => u.role === 'CASHIER').length;
+  const activeCount = scopedUsers.filter((u) => u.is_active === 1).length;
   const activePercentage = totalUsers > 0 ? Math.round((activeCount / totalUsers) * 100) : 100;
 
   // Scoped branches for the selected company
@@ -144,6 +157,7 @@ export function UserLoginsModal() {
   }, [branches, uCompanyCode]);
 
   const handleCompanyChange = (newCompanyCode: string) => {
+    if (!isSuperAdmin) return;
     setUCompanyCode(newCompanyCode);
     const targetBranches = branches.filter((b) => (b.company_code || 'SEASTONE') === newCompanyCode);
     if (uRole === 'ADMIN' || uRole === 'SUPER_ADMIN') {
@@ -173,7 +187,9 @@ export function UserLoginsModal() {
     setUFullName('');
     setUPassword('');
     setURole('CASHIER');
-    const defaultCompany = companies.length > 0 ? companies[0].company_code : 'SEASTONE';
+    const defaultCompany = isSuperAdmin
+      ? (companies.length > 0 ? companies[0].company_code : 'SEASTONE')
+      : currentCompanyCode;
     setUCompanyCode(defaultCompany);
     const initialBranches = branches.filter((b) => (b.company_code || 'SEASTONE') === defaultCompany);
     setUBranchId(initialBranches.length > 0 ? String(initialBranches[0].id) : '');
@@ -182,15 +198,19 @@ export function UserLoginsModal() {
     setShowDrawer(true);
   };
 
-  // Open Drawer to Edit Existing User
+  // Open Modal to Edit Existing User
   const handleOpenEditUser = (u: UserSummary, focusPassword = false) => {
+    if (!isSuperAdmin && (u.company_code || 'SEASTONE') !== currentCompanyCode) {
+      showToast('You are not authorized to edit users of another company entity', 'error');
+      return;
+    }
     setEditingUserId(u.id);
     setUUsername(u.username);
     setUFullName(u.full_name);
     setUPassword('');
     setURole(u.role);
     setUBranchId(u.branch_id ? String(u.branch_id) : '');
-    setUCompanyCode(u.company_code || 'SEASTONE');
+    setUCompanyCode(u.company_code || currentCompanyCode);
     setUActive(u.is_active);
     setShowPassword(focusPassword);
     setShowDrawer(true);
@@ -265,6 +285,9 @@ export function UserLoginsModal() {
     setSaving(true);
     try {
       const branchIdNum = uBranchId ? Number(uBranchId) : null;
+      const finalCompanyCode = isSuperAdmin ? uCompanyCode : currentCompanyCode;
+      const finalRole = !isSuperAdmin && uRole === 'SUPER_ADMIN' ? 'ADMIN' : uRole;
+
       if (editingUserId) {
         // Update user
         const res = await fetch('/api/settings', {
@@ -275,9 +298,9 @@ export function UserLoginsModal() {
             data: {
               id: editingUserId,
               full_name: uFullName.trim(),
-              role: uRole,
+              role: finalRole,
               branch_id: branchIdNum,
-              company_code: uCompanyCode,
+              company_code: finalCompanyCode,
               is_active: uActive,
               ...(uPassword.trim() ? { password: uPassword.trim() } : {}),
             },
@@ -299,9 +322,9 @@ export function UserLoginsModal() {
               username: uUsername.trim().toLowerCase(),
               full_name: uFullName.trim(),
               password: uPassword.trim(),
-              role: uRole,
+              role: finalRole,
               branch_id: branchIdNum,
-              company_code: uCompanyCode,
+              company_code: finalCompanyCode,
             },
           }),
         });
@@ -626,7 +649,9 @@ export function UserLoginsModal() {
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-2xs focus:border-emerald-500 focus:outline-hidden"
                     >
                       <option value="ALL">All Security Roles</option>
-                      <option value="SUPER_ADMIN">Super Admin (Platform Owner)</option>
+                      {isSuperAdmin && (
+                        <option value="SUPER_ADMIN">Super Admin (Platform Owner)</option>
+                      )}
                       <option value="ADMIN">Company Admin (Tenant Admin)</option>
                       <option value="CASHIER">POS Cashier (Counter)</option>
                     </select>
@@ -640,11 +665,13 @@ export function UserLoginsModal() {
                     >
                       <option value="ALL">All Branch Outlets</option>
                       <option value="NONE">Headquarters (All Outlets)</option>
-                      {branches.map((b) => (
-                        <option key={b.id} value={String(b.id)}>
-                          {b.name}
-                        </option>
-                      ))}
+                      {branches
+                        .filter((b) => isSuperAdmin || (b.company_code || 'SEASTONE') === currentCompanyCode)
+                        .map((b) => (
+                          <option key={b.id} value={String(b.id)}>
+                            {b.name}
+                          </option>
+                        ))}
                     </select>
                   </div>
 
@@ -1081,7 +1108,7 @@ export function UserLoginsModal() {
                       Switch Active Session (1-Click Switch For Multi-Tenant Verification)
                     </h4>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                      {users.map((u) => {
+                      {scopedUsers.map((u) => {
                         const isCurrent = activeUser?.id === u.id;
                         return (
                           <div
@@ -1231,17 +1258,32 @@ export function UserLoginsModal() {
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     1. Assigned Business Entity
                   </label>
-                  <select
-                    value={uCompanyCode}
-                    onChange={(e) => handleCompanyChange(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-emerald-500 focus:outline-hidden"
-                  >
-                    {companies.map((c) => (
-                      <option key={c.company_code} value={c.company_code}>
-                        {c.business_name} ({c.company_code})
-                      </option>
-                    ))}
-                  </select>
+                  {isSuperAdmin ? (
+                    <select
+                      value={uCompanyCode}
+                      onChange={(e) => handleCompanyChange(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-emerald-500 focus:outline-hidden"
+                    >
+                      {companies.map((c) => (
+                        <option key={c.company_code} value={c.company_code}>
+                          {c.business_name} ({c.company_code})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="relative">
+                      <input
+                        type="text"
+                        disabled
+                        readOnly
+                        value={`${companies.find((c) => c.company_code === currentCompanyCode)?.business_name || currentCompanyCode} (${currentCompanyCode})`}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs cursor-not-allowed"
+                      />
+                      <span className="absolute right-2.5 top-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[9.5px] font-extrabold text-emerald-800 uppercase">
+                        Current Company
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* 2. Assigned Branch Outlet */}
