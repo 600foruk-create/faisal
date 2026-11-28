@@ -53,6 +53,7 @@ export function BranchesCountersModal() {
   const [isMinimized, setIsMinimized] = useState(false);
   const [activeTab, setActiveTab] = useState<BranchesTab>('branches');
   const [searchQuery, setSearchQuery] = useState('');
+  const [companyFilter, setCompanyFilter] = useState('ALL');
 
   // Toast State
   const [toastMessage, setToastMessage] = useState<{
@@ -111,11 +112,15 @@ export function BranchesCountersModal() {
     setTimeout(() => setToastMessage(null), 4000);
   }, []);
 
-  // Filtered branches by search
+  // Filtered branches by company and search
   const filteredBranches = useMemo(() => {
-    if (!searchQuery.trim()) return branches;
+    let list = branches;
+    if (companyFilter !== 'ALL') {
+      list = list.filter((b) => (b.company_code || 'SEASTONE') === companyFilter);
+    }
+    if (!searchQuery.trim()) return list;
     const q = searchQuery.toLowerCase().trim();
-    return branches.filter(
+    return list.filter(
       (b) =>
         b.name.toLowerCase().includes(q) ||
         b.display_name.toLowerCase().includes(q) ||
@@ -123,7 +128,31 @@ export function BranchesCountersModal() {
         b.address.toLowerCase().includes(q) ||
         b.phone.toLowerCase().includes(q)
     );
-  }, [branches, searchQuery]);
+  }, [branches, companyFilter, searchQuery]);
+
+  // Filtered terminals by company and search
+  const filteredTerminals = useMemo(() => {
+    let list = terminals;
+    if (companyFilter !== 'ALL') {
+      const companyBranchIds = new Set(
+        branches
+          .filter((b) => (b.company_code || 'SEASTONE') === companyFilter)
+          .map((b) => b.id)
+      );
+      list = list.filter((t) => companyBranchIds.has(t.branch_id));
+    }
+    if (!searchQuery.trim()) return list;
+    const q = searchQuery.toLowerCase().trim();
+    return list.filter((t) => {
+      const b = branches.find((br) => br.id === t.branch_id);
+      return (
+        t.terminal_code.toLowerCase().includes(q) ||
+        t.invoice_prefix.toLowerCase().includes(q) ||
+        t.fbr_pos_id.toLowerCase().includes(q) ||
+        (b && (b.name.toLowerCase().includes(q) || b.display_name.toLowerCase().includes(q)))
+      );
+    });
+  }, [terminals, branches, companyFilter, searchQuery]);
 
   // Open Drawer to Add New Branch (Super Admin Only)
   const handleOpenAddBranch = () => {
@@ -135,7 +164,7 @@ export function BranchesCountersModal() {
     const nextLetter = String.fromCharCode(65 + branches.length); // C, D, E...
     setEditingBranchId(undefined);
     setEditingTerminalId(undefined);
-    setBCompanyCode(companies.length > 0 ? companies[0].company_code : 'SEASTONE');
+    setBCompanyCode(companyFilter !== 'ALL' ? companyFilter : (companies.length > 0 ? companies[0].company_code : 'SEASTONE'));
     setBCode(`SWT-${nextLetter}`);
     setBName(`Branch ${nextIdx}`);
     setBAddress('');
@@ -386,9 +415,11 @@ export function BranchesCountersModal() {
                 Operating Outlets
               </span>
               <div className="mt-1 text-lg font-black text-slate-900 tabular-nums">
-                {branches.length} Branches
+                {filteredBranches.length} Branches
               </div>
-              <span className="text-[9.5px] text-slate-500">Active retail locations</span>
+              <span className="text-[9.5px] text-slate-500">
+                {companyFilter !== 'ALL' ? 'Company retail locations' : 'Active retail locations'}
+              </span>
             </div>
 
             {/* POS Terminals */}
@@ -397,7 +428,7 @@ export function BranchesCountersModal() {
                 Active POS Counters
               </span>
               <div className="mt-1 text-lg font-black text-sky-950 tabular-nums">
-                {terminals.length} Counters
+                {filteredTerminals.length} Counters
               </div>
               <span className="text-[9.5px] text-sky-700">Hardware billing points</span>
             </div>
@@ -408,7 +439,7 @@ export function BranchesCountersModal() {
                 FBR Fiscal Certification
               </span>
               <div className="mt-1 text-sm font-black text-emerald-950 truncate">
-                {terminals[0]?.fbr_pos_id ? `POS-${terminals[0].fbr_pos_id}` : 'FBR Verified'}
+                {filteredTerminals[0]?.fbr_pos_id ? `POS-${filteredTerminals[0].fbr_pos_id}` : 'FBR Verified'}
               </div>
               <span className="text-[9.5px] text-emerald-700">Certified POS Invoicing</span>
             </div>
@@ -436,9 +467,13 @@ export function BranchesCountersModal() {
                 <Building2 className="h-3.5 w-3.5 text-teal-600" />
               </div>
               <div className="mt-1 text-xs font-black text-teal-950 truncate">
-                {settings.business_name || 'Seastone POS'}
+                {companyFilter !== 'ALL'
+                  ? (companies.find((c) => c.company_code === companyFilter)?.business_name || companyFilter)
+                  : (settings.business_name || 'Seastone POS')}
               </div>
-              <span className="text-[9.5px] text-teal-700">Consolidated System</span>
+              <span className="text-[9.5px] text-teal-700">
+                {companyFilter !== 'ALL' ? `Filtered Company (${companyFilter})` : 'Consolidated System'}
+              </span>
             </div>
           </div>
 
@@ -459,7 +494,7 @@ export function BranchesCountersModal() {
                 <Store className="h-3.5 w-3.5 text-sky-600" />
                 <span>Branches &amp; Outlets Directory</span>
                 <span className="rounded-full bg-slate-100 px-1.5 py-0.2 text-[10px] text-slate-600 tabular-nums font-extrabold">
-                  {branches.length}
+                  {filteredBranches.length}
                 </span>
               </button>
 
@@ -475,7 +510,7 @@ export function BranchesCountersModal() {
                 <Terminal className="h-3.5 w-3.5 text-indigo-600" />
                 <span>POS Counters &amp; FBR Terminals</span>
                 <span className="rounded-full bg-indigo-100 px-1.5 py-0.2 text-[10px] text-indigo-800 tabular-nums font-extrabold">
-                  {terminals.length}
+                  {filteredTerminals.length}
                 </span>
               </button>
 
@@ -493,8 +528,27 @@ export function BranchesCountersModal() {
               </button>
             </div>
 
-            {/* Right Side: Search & Super Admin Provision Button */}
-            <div className="flex items-center gap-2">
+            {/* Right Side: Company Filter, Search & Super Admin Provision Button */}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Company Filter Dropdown */}
+              {companies.length > 0 && (
+                <div className="relative">
+                  <Building2 className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-500" />
+                  <select
+                    value={companyFilter}
+                    onChange={(e) => setCompanyFilter(e.target.value)}
+                    className="h-8 rounded-lg border border-slate-300 bg-white pl-8 pr-6 text-xs font-bold text-slate-800 shadow-2xs hover:border-slate-400 focus:border-sky-500 focus:outline-hidden"
+                  >
+                    <option value="ALL">🏢 All Companies ({companies.length})</option>
+                    {companies.map((c) => (
+                      <option key={c.company_code} value={c.company_code}>
+                        {c.business_name} ({c.company_code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="relative">
                 <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
                 <input
@@ -502,7 +556,7 @@ export function BranchesCountersModal() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search branch name, code..."
-                  className="h-8 w-44 sm:w-56 rounded-lg border border-slate-300 bg-white pl-8 pr-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-hidden"
+                  className="h-8 w-36 sm:w-48 rounded-lg border border-slate-300 bg-white pl-8 pr-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-hidden"
                 />
               </div>
 
@@ -570,7 +624,7 @@ export function BranchesCountersModal() {
                         <tr>
                           <td colSpan={10} className="px-4 py-12 text-center text-slate-400">
                             <Store className="mx-auto h-7 w-7 text-slate-300 mb-2" />
-                            <p className="text-xs font-bold text-slate-600">No branches match your search</p>
+                            <p className="text-xs font-bold text-slate-600">No branches match the selected company or search</p>
                           </td>
                         </tr>
                       ) : (
@@ -674,7 +728,15 @@ export function BranchesCountersModal() {
                     </thead>
 
                     <tbody className="divide-y divide-slate-100">
-                      {terminals.map((t, idx) => {
+                      {filteredTerminals.length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                            <Terminal className="mx-auto h-7 w-7 text-slate-300 mb-2" />
+                            <p className="text-xs font-bold text-slate-600">No POS counters match the selected company or search</p>
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredTerminals.map((t, idx) => {
                         const b = branches.find((br) => br.id === t.branch_id);
                         return (
                           <tr key={t.id} className="hover:bg-slate-50/80 transition">
@@ -717,7 +779,7 @@ export function BranchesCountersModal() {
                             </td>
                           </tr>
                         );
-                      })}
+                      }))}
                     </tbody>
                   </table>
                 </div>

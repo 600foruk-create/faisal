@@ -55,6 +55,7 @@ export function UserLoginsModal() {
   const [isMinimized, setIsMinimized] = useState(false);
   const [activeTab, setActiveTab] = useState<UserTab>('directory');
   const [searchQuery, setSearchQuery] = useState('');
+  const [companyFilter, setCompanyFilter] = useState<string>('ALL');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
   const [branchFilter, setBranchFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -120,13 +121,16 @@ export function UserLoginsModal() {
   // Current user's company code
   const currentCompanyCode = activeUser?.company_code || 'SEASTONE';
 
-  // Scoped users: Super Admin sees all companies; Company Admin ONLY sees their company's users
+  // Scoped users: Super Admin sees all companies (filtered by companyFilter); Company Admin ONLY sees their company's users
   const scopedUsers = useMemo(() => {
-    if (isSuperAdmin) {
-      return users;
+    let list = users;
+    if (!isSuperAdmin) {
+      list = list.filter((u) => (u.company_code || 'SEASTONE') === currentCompanyCode);
+    } else if (companyFilter !== 'ALL') {
+      list = list.filter((u) => (u.company_code || 'SEASTONE') === companyFilter);
     }
-    return users.filter((u) => (u.company_code || 'SEASTONE') === currentCompanyCode);
-  }, [users, isSuperAdmin, currentCompanyCode]);
+    return list;
+  }, [users, isSuperAdmin, currentCompanyCode, companyFilter]);
 
   // Filtered users by search query and dropdown filters
   const filteredUsers = useMemo(() => {
@@ -195,7 +199,7 @@ export function UserLoginsModal() {
     setUPassword('');
     setURole('CASHIER');
     const defaultCompany = isSuperAdmin
-      ? (companies.length > 0 ? companies[0].company_code : 'SEASTONE')
+      ? (companyFilter !== 'ALL' ? companyFilter : (companies.length > 0 ? companies[0].company_code : 'SEASTONE'))
       : currentCompanyCode;
     setUCompanyCode(defaultCompany);
     const initialBranches = branches.filter((b) => (b.company_code || 'SEASTONE') === defaultCompany);
@@ -522,7 +526,18 @@ export function UserLoginsModal() {
                   </span>
                   <div className="text-xs">
                     <span className="font-semibold text-slate-500">Active Tenant Scope:</span>{' '}
-                    <span className="font-bold text-slate-900">{settings.business_name}</span>
+                    <span className="font-bold text-slate-900">
+                      {companyFilter !== 'ALL'
+                        ? (companies.find((c) => c.company_code === companyFilter)?.business_name || companyFilter)
+                        : isSuperAdmin
+                        ? 'Consolidated (All Registered Companies)'
+                        : (settings.business_name || 'Seastone POS')}
+                    </span>
+                    {companyFilter !== 'ALL' && (
+                      <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                        Filtered ({companyFilter})
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -664,11 +679,11 @@ export function UserLoginsModal() {
               <div className="flex flex-1 flex-col overflow-hidden p-4">
                 {/* Search & Filters Bar */}
                 <div className="mb-3 grid grid-cols-1 gap-2.5 sm:grid-cols-12">
-                  <div className="relative sm:col-span-5">
+                  <div className={`relative ${isSuperAdmin && companies.length > 0 ? 'sm:col-span-3' : 'sm:col-span-5'}`}>
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                     <input
                       type="text"
-                      placeholder="Search by username, full name, role or branch..."
+                      placeholder="Search username, name, role..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs shadow-2xs focus:border-emerald-500 focus:outline-hidden focus:ring-1 focus:ring-emerald-500"
@@ -684,7 +699,31 @@ export function UserLoginsModal() {
                     )}
                   </div>
 
-                  <div className="sm:col-span-3">
+                  {/* Company Filter (Super Admin Only) */}
+                  {isSuperAdmin && companies.length > 0 && (
+                    <div className="sm:col-span-3">
+                      <div className="relative">
+                        <Building2 className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                        <select
+                          value={companyFilter}
+                          onChange={(e) => {
+                            setCompanyFilter(e.target.value);
+                            setBranchFilter('ALL');
+                          }}
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs font-semibold text-slate-800 shadow-2xs focus:border-emerald-500 focus:outline-hidden"
+                        >
+                          <option value="ALL">🏢 All Companies ({companies.length})</option>
+                          {companies.map((c) => (
+                            <option key={c.company_code} value={c.company_code}>
+                              {c.business_name} ({c.company_code})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className={isSuperAdmin && companies.length > 0 ? 'sm:col-span-2' : 'sm:col-span-3'}>
                     <select
                       value={roleFilter}
                       onChange={(e) => setRoleFilter(e.target.value)}
@@ -708,7 +747,12 @@ export function UserLoginsModal() {
                       <option value="ALL">All Branch Outlets</option>
                       <option value="NONE">Headquarters (All Outlets)</option>
                       {branches
-                        .filter((b) => isSuperAdmin || (b.company_code || 'SEASTONE') === currentCompanyCode)
+                        .filter((b) => {
+                          if (companyFilter !== 'ALL') {
+                            return (b.company_code || 'SEASTONE') === companyFilter;
+                          }
+                          return isSuperAdmin || (b.company_code || 'SEASTONE') === currentCompanyCode;
+                        })
                         .map((b) => (
                           <option key={b.id} value={String(b.id)}>
                             {b.name}
