@@ -69,6 +69,52 @@ export function getBranchesWithTerminals(db: DatabaseSync): {
         `).run(bId, `Walk-in Customer (${cCode})`, now);
       }
     }
+
+    // Auto-clean orphaned branches, terminals, customers, and users whose company was deleted
+    try {
+      db.prepare(`
+        DELETE FROM pos_terminals 
+        WHERE branch_id IN (
+          SELECT id FROM branches 
+          WHERE company_code != 'SEASTONE' 
+          AND company_code NOT IN (SELECT company_code FROM companies)
+        )
+      `).run();
+      db.prepare(`
+        DELETE FROM customers 
+        WHERE branch_id IN (
+          SELECT id FROM branches 
+          WHERE company_code != 'SEASTONE' 
+          AND company_code NOT IN (SELECT company_code FROM companies)
+        )
+      `).run();
+      db.prepare(`
+        DELETE FROM branch_inventory 
+        WHERE branch_id IN (
+          SELECT id FROM branches 
+          WHERE company_code != 'SEASTONE' 
+          AND company_code NOT IN (SELECT company_code FROM companies)
+        )
+      `).run();
+      db.prepare(`
+        DELETE FROM branches 
+        WHERE company_code != 'SEASTONE' 
+        AND company_code NOT IN (SELECT company_code FROM companies)
+      `).run();
+      db.prepare(`
+        DELETE FROM user_rights 
+        WHERE user_id IN (
+          SELECT id FROM users 
+          WHERE company_code != 'SEASTONE' 
+          AND company_code NOT IN (SELECT company_code FROM companies)
+        )
+      `).run();
+      db.prepare(`
+        DELETE FROM users 
+        WHERE company_code != 'SEASTONE' 
+        AND company_code NOT IN (SELECT company_code FROM companies)
+      `).run();
+    } catch {}
   } catch {}
   const branches = db
     .prepare('SELECT * FROM branches WHERE is_active = 1 ORDER BY id ASC')
@@ -259,6 +305,28 @@ export function deleteCompanyTenant(
     throw new Error('Cannot delete the primary master company (SEASTONE).');
   }
 
+  const cCode = target.company_code.trim();
+
+  // Cascade Delete: clean up all associated resources
+  try {
+    db.prepare('DELETE FROM pos_terminals WHERE branch_id IN (SELECT id FROM branches WHERE company_code = ?)').run(cCode);
+  } catch {}
+  try {
+    db.prepare('DELETE FROM customers WHERE branch_id IN (SELECT id FROM branches WHERE company_code = ?)').run(cCode);
+  } catch {}
+  try {
+    db.prepare('DELETE FROM branch_inventory WHERE branch_id IN (SELECT id FROM branches WHERE company_code = ?)').run(cCode);
+  } catch {}
+  try {
+    db.prepare('DELETE FROM user_rights WHERE user_id IN (SELECT id FROM users WHERE company_code = ?)').run(cCode);
+  } catch {}
+  try {
+    db.prepare('DELETE FROM users WHERE company_code = ?').run(cCode);
+  } catch {}
+  try {
+    db.prepare('DELETE FROM branches WHERE company_code = ?').run(cCode);
+  } catch {}
+
   db.prepare('DELETE FROM companies WHERE id = ? OR company_code = ?').run(target.id, target.company_code);
 
   return {
@@ -268,6 +336,8 @@ export function deleteCompanyTenant(
     companies: getCompanies(db),
   };
 }
+
+export const deleteCompany = deleteCompanyTenant;
 
 export function updateBusinessSettings(
   db: DatabaseSync,

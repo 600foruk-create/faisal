@@ -1313,7 +1313,7 @@ export function CompanyProfileModal() {
               </div>
 
               <div className="rounded-lg bg-amber-50 p-2.5 text-[11px] text-amber-800 border border-amber-200">
-                <span className="font-bold">Caution:</span> This operation removes this company registration from the directory. Active Super Admin credentials are required.
+                <span className="font-bold">Cascade Security Warning:</span> Deleting this company entity will permanently remove it along with all its assigned physical branches, POS billing counters, and staff user logins.
               </div>
             </div>
 

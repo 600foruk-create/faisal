@@ -9,13 +9,16 @@ import {
   createCustomer,
   createSale,
   createSalesReturn,
+  createUser,
   deleteCategory,
+  deleteCompany,
   deleteCustomer,
   deleteProduct,
   exportSystemBackup,
   getBranchesWithTerminals,
   getBusinessSettings,
   getCategories,
+  getCompanies,
   getCustomers,
   getDashboardSummary,
   getDayClosingPreview,
@@ -25,6 +28,7 @@ import {
   holdCart,
   listHeldCarts,
   saveCategory,
+  saveCompanyTenant,
   saveProduct,
   submitDayClosing,
   syncPendingFbrInvoices,
@@ -502,6 +506,56 @@ describe('Multi-Branch POS & FBR Integration Service', () => {
     assert.ok(afterP2);
     assert.equal(afterP1.tax_rate, 0.0);
     assert.equal(afterP2.tax_rate, 5.0);
+  });
+
+  it('provisions branch and terminal on company creation, and cascade deletes all upon company deletion', () => {
+    const db = createInMemoryDb(true);
+    // 1. Create a secondary company
+    const saved = saveCompanyTenant(db, {
+      company_code: 'TEST-CO',
+      business_name: 'Test Secondary Company',
+      owner_name: 'Tester',
+      phone: '03001234567',
+      address: 'Test City',
+    });
+    assert.ok(saved.id);
+
+    // 2. Load branches and verify TEST-CO auto-provisioned a branch and terminal
+    const { branches, terminals } = getBranchesWithTerminals(db);
+    const coBranch = branches.find((b) => b.company_code === 'TEST-CO');
+    assert.ok(coBranch);
+    const coTerm = terminals.find((t) => t.branch_id === coBranch.id);
+    assert.ok(coTerm);
+
+    // 3. Create a user for TEST-CO
+    const coUser = createUser(db, {
+      username: 'test.cashier',
+      full_name: 'Test Cashier',
+      password: 'password123',
+      role: 'CASHIER',
+      branch_id: coBranch.id,
+      company_code: 'TEST-CO',
+    });
+    assert.ok(coUser.id);
+
+    // Verify user exists
+    const usersBefore = getUsers(db);
+    assert.ok(usersBefore.some((u) => u.company_code === 'TEST-CO'));
+
+    // 4. Delete the company and verify cascade deletion
+    const delResult = deleteCompany(db, undefined, 'TEST-CO', 'SUPER_ADMIN', 'faisal');
+    assert.equal(delResult.success, true);
+
+    // 5. Verify company, its branches, terminals, and users are completely gone
+    const companiesAfter = getCompanies(db);
+    assert.ok(!companiesAfter.some((c) => c.company_code === 'TEST-CO'));
+
+    const { branches: branchesAfter, terminals: terminalsAfter } = getBranchesWithTerminals(db);
+    assert.ok(!branchesAfter.some((b) => b.company_code === 'TEST-CO'));
+    assert.ok(!terminalsAfter.some((t) => t.terminal_code.includes('TEST-CO')));
+
+    const usersAfter = getUsers(db);
+    assert.ok(!usersAfter.some((u) => u.company_code === 'TEST-CO'));
   });
 });
 

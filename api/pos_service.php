@@ -208,6 +208,52 @@ function ensure_branches_company_column(PDO $pdo): void
                 }
             }
         }
+
+        // Clean up orphaned branches, terminals, customers, and users whose company no longer exists
+        try {
+            $pdo->exec("
+                DELETE FROM pos_terminals 
+                WHERE branch_id IN (
+                    SELECT id FROM branches 
+                    WHERE company_code != 'SEASTONE' 
+                    AND company_code NOT IN (SELECT company_code FROM companies)
+                )
+            ");
+            $pdo->exec("
+                DELETE FROM customers 
+                WHERE branch_id IN (
+                    SELECT id FROM branches 
+                    WHERE company_code != 'SEASTONE' 
+                    AND company_code NOT IN (SELECT company_code FROM companies)
+                )
+            ");
+            $pdo->exec("
+                DELETE FROM branch_inventory 
+                WHERE branch_id IN (
+                    SELECT id FROM branches 
+                    WHERE company_code != 'SEASTONE' 
+                    AND company_code NOT IN (SELECT company_code FROM companies)
+                )
+            ");
+            $pdo->exec("
+                DELETE FROM branches 
+                WHERE company_code != 'SEASTONE' 
+                AND company_code NOT IN (SELECT company_code FROM companies)
+            ");
+            $pdo->exec("
+                DELETE FROM user_rights 
+                WHERE user_id IN (
+                    SELECT id FROM users 
+                    WHERE company_code != 'SEASTONE' 
+                    AND company_code NOT IN (SELECT company_code FROM companies)
+                )
+            ");
+            $pdo->exec("
+                DELETE FROM users 
+                WHERE company_code != 'SEASTONE' 
+                AND company_code NOT IN (SELECT company_code FROM companies)
+            ");
+        } catch (Throwable $e) {}
     } catch (Throwable $e) {}
 }
 
@@ -444,6 +490,33 @@ function mysql_delete_company(PDO $pdo, ?int $id = null, string $code = '', ?str
     if (strtoupper((string)$target['company_code']) === 'SEASTONE') {
         throw new RuntimeException('Cannot delete the primary master company (SEASTONE).');
     }
+
+    $cCode = trim((string)$target['company_code']);
+
+    // Cascade Delete: Clean all associated resources belonging to this company
+    try {
+        $pdo->prepare('DELETE FROM pos_terminals WHERE branch_id IN (SELECT id FROM branches WHERE company_code = ?)')->execute([$cCode]);
+    } catch (Throwable $e) {}
+
+    try {
+        $pdo->prepare('DELETE FROM customers WHERE branch_id IN (SELECT id FROM branches WHERE company_code = ?)')->execute([$cCode]);
+    } catch (Throwable $e) {}
+
+    try {
+        $pdo->prepare('DELETE FROM branch_inventory WHERE branch_id IN (SELECT id FROM branches WHERE company_code = ?)')->execute([$cCode]);
+    } catch (Throwable $e) {}
+
+    try {
+        $pdo->prepare('DELETE FROM user_rights WHERE user_id IN (SELECT id FROM users WHERE company_code = ?)')->execute([$cCode]);
+    } catch (Throwable $e) {}
+
+    try {
+        $pdo->prepare('DELETE FROM users WHERE company_code = ?')->execute([$cCode]);
+    } catch (Throwable $e) {}
+
+    try {
+        $pdo->prepare('DELETE FROM branches WHERE company_code = ?')->execute([$cCode]);
+    } catch (Throwable $e) {}
 
     $stmt = $pdo->prepare('DELETE FROM companies WHERE id = ? OR company_code = ?');
     $stmt->execute([$target['id'], $target['company_code']]);
