@@ -5,11 +5,13 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   Banknote,
   Barcode,
+  Building2,
   CheckCircle2,
   CloudUpload,
   CreditCard,
   Keyboard,
   Landmark,
+  Lock,
   Maximize2,
   Minimize2,
   Minus,
@@ -88,6 +90,7 @@ export function PosSaleModal() {
   const {
     branches,
     terminals,
+    companies,
     activeBranchId,
     activeTerminalId,
     activeUser,
@@ -120,7 +123,63 @@ export function PosSaleModal() {
     }
   }, [closePosSale, pathname, router]);
 
-  const [branchId, setBranchId] = useState<number>(1);
+  // User Security Role Determinations
+  const isSuperAdmin = useMemo(() => {
+    if (!activeUser) return false;
+    if (activeUser.company_code && activeUser.company_code !== 'SEASTONE') {
+      return false;
+    }
+    return (
+      activeUser.role === 'SUPER_ADMIN' ||
+      activeUser.username.toLowerCase() === 'faisal'
+    );
+  }, [activeUser]);
+
+  const isCompanyAdmin = useMemo(() => {
+    if (!activeUser) return false;
+    return activeUser.role === 'ADMIN' && !isSuperAdmin;
+  }, [activeUser, isSuperAdmin]);
+
+  const isCashier = useMemo(() => {
+    return !isSuperAdmin && !isCompanyAdmin;
+  }, [isSuperAdmin, isCompanyAdmin]);
+
+  const [selectedCompanyCode, setSelectedCompanyCode] = useState<string>(() => {
+    if (activeUser?.company_code) return activeUser.company_code;
+    return 'SEASTONE';
+  });
+
+  // When activeUser changes, ensure selectedCompanyCode is in sync
+  useEffect(() => {
+    if (activeUser?.company_code && !isSuperAdmin) {
+      setSelectedCompanyCode(activeUser.company_code);
+    }
+  }, [activeUser, isSuperAdmin]);
+
+  // Branches available based on role and selected company
+  const availableBranches = useMemo(() => {
+    if (isSuperAdmin) {
+      return branches.filter((b) => (b.company_code || 'SEASTONE') === selectedCompanyCode);
+    }
+    const userCo = activeUser?.company_code || 'SEASTONE';
+    return branches.filter((b) => (b.company_code || 'SEASTONE') === userCo);
+  }, [branches, isSuperAdmin, selectedCompanyCode, activeUser]);
+
+  const [branchId, setBranchId] = useState<number>(() => {
+    if (activeUser?.branch_id) return activeUser.branch_id;
+    return 1;
+  });
+
+  // Sync branchId based on role guards
+  useEffect(() => {
+    if (isCashier && activeUser?.branch_id) {
+      setBranchId(activeUser.branch_id);
+      setActiveBranchId(activeUser.branch_id);
+    } else if (availableBranches.length > 0 && !availableBranches.some((b) => b.id === branchId)) {
+      setBranchId(availableBranches[0].id);
+      setActiveBranchId(availableBranches[0].id);
+    }
+  }, [isCashier, activeUser, availableBranches, branchId, setActiveBranchId]);
   const [products, setProducts] = useState<ProductWithStock[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
@@ -642,8 +701,8 @@ export function PosSaleModal() {
     }
   };
 
-  // Submit Sale
-  const handleSaveAndSubmitSale = async () => {
+  // Submit Sale (supports Simple Save vs Save & Print)
+  const handleSaveAndSubmitSale = async (shouldPrint = false) => {
     const filled = calculatedRows.filter((r) => r.isFilled);
     if (filled.length === 0) {
       setMessage({ type: 'error', text: 'Cannot checkout empty sale. Please add items.' });
@@ -685,13 +744,17 @@ export function PosSaleModal() {
 
       if (res.ok) {
         const data = (await res.json()) as { invoice: { id: number; invoice_no: string } };
-        setCompletedInvoiceId(data.invoice.id);
+        if (shouldPrint) {
+          setCompletedInvoiceId(data.invoice.id);
+        } else {
+          setCompletedInvoiceId(null);
+        }
         setShowPaymentModal(false);
         clearAllRows();
         await refreshHeldCount();
         setMessage({
           type: 'success',
-          text: `Sale recorded successfully! Invoice ${data.invoice.invoice_no}`,
+          text: `Sale recorded successfully! Invoice ${data.invoice.invoice_no}${shouldPrint ? ' (Opening receipt...)' : ' (Saved in Ledger)'}`,
         });
       } else {
         const err = (await res.json()) as { error?: string };
@@ -704,16 +767,16 @@ export function PosSaleModal() {
     }
   };
 
-  // Keyboard Shortcuts (F2: barcode, F6: hold, F7: recall, F12 / Ctrl+S: checkout, Esc: close)
+  // Keyboard Shortcuts (F2: barcode, F6: hold, F7: recall, Ctrl+S: simple save, Ctrl+P: save & print, Esc: close)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        setShowPaymentModal(true);
+        void handleSaveAndSubmitSale(false);
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
         e.preventDefault();
-        setShowPaymentModal(true);
+        void handleSaveAndSubmitSale(true);
       }
       if (e.key === 'F2') {
         e.preventDefault();
@@ -866,32 +929,91 @@ export function PosSaleModal() {
             </span>
           </div>
 
-          {/* Card 2: Operating Branch */}
+          {/* Card 2: Company & Operating Branch (3-Tier Multi-Tenant Security) */}
           <div className="flex flex-col justify-between rounded-xl border border-sky-200 bg-sky-50/50 p-2 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-sky-800 uppercase tracking-wider">
-                Operating Branch
+              <span className="text-[10px] font-bold text-sky-800 uppercase tracking-wider flex items-center gap-1">
+                <Store className="h-3 w-3 text-sky-600" />
+                <span>Tenant &amp; Branch Scope</span>
               </span>
-              <Store className="h-3.5 w-3.5 text-sky-600" />
+              {isCashier ? (
+                <span className="flex items-center gap-0.5 rounded-full bg-slate-200/80 px-1.5 py-0.2 text-[9px] font-bold text-slate-700">
+                  <Lock className="h-2.5 w-2.5 text-slate-600" />
+                  <span>Cashier Locked</span>
+                </span>
+              ) : isCompanyAdmin ? (
+                <span className="flex items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800">
+                  <span>Admin Switch</span>
+                </span>
+              ) : (
+                <span className="flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.2 text-[9px] font-bold text-emerald-800">
+                  <span>Super Admin</span>
+                </span>
+              )}
             </div>
-            <select
-              value={branchId}
-              onChange={(e) => {
-                const id = Number(e.target.value);
-                setBranchId(id);
-                setActiveBranchId(id);
-              }}
-              className="my-0.5 w-full rounded-lg border border-sky-300 bg-white px-2 py-0.5 text-xs font-bold text-sky-950 shadow-2xs focus:border-sky-600 focus:outline-hidden"
-            >
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.code} - {b.name}
-                </option>
-              ))}
-            </select>
-            <span className="text-[9.5px] font-medium text-sky-700">
-              Counter: {activeTerminal?.terminal_code || 'POS-01'}
-            </span>
+
+            <div className="my-0.5 space-y-1">
+              {/* Filter 1: Company / Business Entity */}
+              {isSuperAdmin ? (
+                <select
+                  value={selectedCompanyCode}
+                  onChange={(e) => {
+                    const co = e.target.value;
+                    setSelectedCompanyCode(co);
+                    const coBranches = branches.filter((b) => (b.company_code || 'SEASTONE') === co);
+                    if (coBranches.length > 0) {
+                      setBranchId(coBranches[0].id);
+                      setActiveBranchId(coBranches[0].id);
+                    }
+                  }}
+                  className="w-full rounded-lg border border-sky-300 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-900 shadow-2xs focus:border-sky-600 focus:outline-hidden"
+                >
+                  {companies.map((c) => (
+                    <option key={c.company_code} value={c.company_code}>
+                      🏢 {c.business_name} ({c.company_code})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-bold text-slate-800 shadow-2xs truncate">
+                  <span className="truncate">
+                    🏢 {companies.find((c) => c.company_code === selectedCompanyCode)?.business_name || settings.business_name || selectedCompanyCode}
+                  </span>
+                  <Lock className="h-2.5 w-2.5 text-slate-400 shrink-0 ml-1" />
+                </div>
+              )}
+
+              {/* Filter 2: Operating Branch */}
+              {isCashier ? (
+                <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white/80 px-2 py-0.5 text-xs font-black text-sky-950 shadow-2xs">
+                  <span className="truncate">
+                    📍 {branches.find((b) => b.id === branchId)?.code || 'MAIN'} - {branches.find((b) => b.id === branchId)?.name || 'Main Branch'}
+                  </span>
+                  <Lock className="h-2.5 w-2.5 text-slate-400 shrink-0 ml-1" />
+                </div>
+              ) : (
+                <select
+                  value={branchId}
+                  onChange={(e) => {
+                    const id = Number(e.target.value);
+                    setBranchId(id);
+                    setActiveBranchId(id);
+                  }}
+                  className="w-full rounded-lg border border-sky-300 bg-white px-2 py-0.5 text-xs font-black text-sky-950 shadow-2xs focus:border-sky-600 focus:outline-hidden"
+                >
+                  {availableBranches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      📍 {b.code} - {b.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between text-[9.5px] font-medium text-sky-700">
+              <span>Counter: {activeTerminal?.terminal_code || 'POS-01'}</span>
+              <span>{isCashier ? 'Fixed Outlet' : `${availableBranches.length} Outlets Available`}</span>
+            </div>
           </div>
 
           {/* Card 3: Customer Account & Address */}
@@ -1339,91 +1461,187 @@ export function PosSaleModal() {
         ========================================================================== */}
         <div className="shrink-0 px-3 pb-2 pt-0.5 bg-white">
           <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12">
-            {/* Left: Cashier Actions Box (8 Cols - Style 2 Unified Pastel Cards) */}
-            <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 shadow-2xs lg:col-span-8">
-              <div>
-                <div className="flex items-center justify-between border-b border-slate-200/80 pb-1.5">
-                  <span className="flex items-center gap-1.5 text-[11px] font-black tracking-wider text-slate-800 uppercase">
-                    <Zap className="h-3.5 w-3.5 text-amber-500" />
-                    <span>Cashier Quick Actions</span>
-                  </span>
-                  <span className="flex items-center gap-1.5 text-[10px] font-bold">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20 animate-pulse" />
-                    <span className="text-emerald-700">Status: Ready for Sale</span>
-                  </span>
+            {/* Left: Cashier Billing & Payment Console (8 Cols - Eliminates Wasted Empty Space) */}
+            <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-2xs lg:col-span-8">
+              <div className="space-y-2.5">
+                {/* Header: Payment Console & Quick Action Toolbar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800 shadow-2xs font-bold text-xs">
+                      💳
+                    </span>
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900 leading-none">Cashier Billing Console</h4>
+                      <span className="text-[10px] text-slate-500">Payment Tender, Change Due &amp; Fast Terminal Actions</span>
+                    </div>
+                  </div>
+
+                  {/* 4 Sleek Action Buttons in Header Toolbar */}
+                  <div className="flex items-center gap-1.5">
+                    {/* Hold Sale (F6) */}
+                    <button
+                      type="button"
+                      onClick={() => void handleHoldSale()}
+                      title="Park current cart to hold queue (F6)"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition shadow-2xs"
+                    >
+                      <PauseCircle className="h-3.5 w-3.5 text-amber-600" />
+                      <span>Hold (F6)</span>
+                    </button>
+
+                    {/* Recall Sale (F7) */}
+                    <button
+                      type="button"
+                      onClick={() => void openRecallModal()}
+                      title="Load parked cart (F7)"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-900 hover:bg-indigo-100 transition shadow-2xs"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 text-indigo-600" />
+                      <span>Recall (F7)</span>
+                    </button>
+
+                    {/* Post to FBR */}
+                    <button
+                      type="button"
+                      onClick={() => setShowPaymentModal(true)}
+                      title="Sync and submit to FBR Tax"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-bold text-sky-900 hover:bg-sky-100 transition shadow-2xs"
+                    >
+                      <CloudUpload className="h-3.5 w-3.5 text-sky-600" />
+                      <span>FBR Sync</span>
+                    </button>
+
+                    {/* Clear Cart (Esc) */}
+                    <button
+                      type="button"
+                      onClick={clearAllRows}
+                      title="Reset and clear all rows"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-900 hover:bg-rose-100 transition shadow-2xs"
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                      <span>Clear</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* 4 Unified Action Cards (Clean Executive Pastel Aesthetic) */}
-                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {/* 1: Hold Sale (F6) */}
-                  <button
-                    type="button"
-                    onClick={() => void handleHoldSale()}
-                    className="flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/50 p-2 text-left shadow-2xs transition hover:bg-amber-100/80 active:scale-95"
-                  >
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white shadow-2xs">
-                      <PauseCircle className="h-4 w-4" />
+                {/* Main Body: Payment Tender & Mode Controls */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  {/* Left: Payment Mode Selector (5 Cols) */}
+                  <div className="sm:col-span-5 space-y-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Payment Method
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        { mode: 'CASH' as PaymentMode, label: 'Cash', icon: Banknote },
+                        { mode: 'CARD' as PaymentMode, label: 'Card / POS', icon: CreditCard },
+                        { mode: 'BANK' as PaymentMode, label: 'Bank Transfer', icon: Landmark },
+                        { mode: 'CREDIT' as PaymentMode, label: 'Credit (Udhar)', icon: User },
+                      ].map((item) => {
+                        const Icon = item.icon;
+                        const isSelected = paymentMode === item.mode;
+                        return (
+                          <button
+                            key={item.mode}
+                            type="button"
+                            onClick={() => setPaymentMode(item.mode)}
+                            className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-bold transition shadow-2xs ${
+                              isSelected
+                                ? 'border-emerald-600 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500'
+                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <Icon className={`h-3.5 w-3.5 ${isSelected ? 'text-emerald-700' : 'text-slate-500'}`} />
+                            <span>{item.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
-                    <div>
-                      <span className="block text-[11px] font-bold text-amber-950">Hold Sale</span>
-                      <span className="text-[9.5px] font-semibold text-amber-700">F6 - Park</span>
-                    </div>
-                  </button>
 
-                  {/* 2: Recall Sale (F7) */}
-                  <button
-                    type="button"
-                    onClick={() => void openRecallModal()}
-                    className="flex cursor-pointer items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/50 p-2 text-left shadow-2xs transition hover:bg-indigo-100/80 active:scale-95"
-                  >
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-2xs">
-                      <RotateCcw className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <span className="block text-[11px] font-bold text-indigo-950">Recall Sale</span>
-                      <span className="text-[9.5px] font-semibold text-indigo-700">F7 - Load</span>
-                    </div>
-                  </button>
+                    <input
+                      type="text"
+                      placeholder="Optional bill notes or customer remark..."
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-hidden"
+                    />
+                  </div>
 
-                  {/* 3: Post to FBR (Clean Sky Blue Executive Card) */}
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => setShowPaymentModal(true)}
-                    className="flex cursor-pointer items-center gap-2 rounded-xl border border-sky-200 bg-sky-50/60 p-2 text-left shadow-2xs transition hover:bg-sky-100/80 active:scale-95"
-                  >
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-600 text-white shadow-2xs">
-                      <CloudUpload className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <span className="block text-[11px] font-bold text-sky-950">Post to FBR</span>
-                      <span className="text-[9.5px] font-semibold text-sky-700">FBR Submit</span>
-                    </div>
-                  </button>
+                  {/* Right: Cash Tender & Change Due Calculator (7 Cols) */}
+                  <div className="sm:col-span-7 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-2">
+                    {paymentMode === 'CASH' ? (
+                      <>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                              Cash Received (Rs.)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={tenderedAmount}
+                              onChange={(e) => setTenderedAmount(e.target.value)}
+                              placeholder={totals.grandTotal > 0 ? String(totals.grandTotal) : '0.00'}
+                              className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-black text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-hidden shadow-2xs"
+                            />
+                          </div>
 
-                  {/* 4: Clear Sale (Esc) */}
-                  <button
-                    type="button"
-                    onClick={clearAllRows}
-                    className="flex cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/50 p-2 text-left shadow-2xs transition hover:bg-rose-100/80 active:scale-95"
-                  >
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-600 text-white shadow-2xs">
-                      <Trash2 className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <span className="block text-[11px] font-bold text-rose-950">Clear Sale</span>
-                      <span className="text-[9.5px] font-semibold text-rose-700">Esc - Reset</span>
-                    </div>
-                  </button>
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                              Change Due (Wapas)
+                            </label>
+                            <div className="mt-0.5 flex h-[30px] items-center rounded-lg border border-emerald-300 bg-emerald-50/80 px-2.5 text-sm font-black text-emerald-900 tabular-nums shadow-2xs truncate">
+                              {formatCurrency(changeDue, settings.currency_symbol)}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Quick Cash Buttons */}
+                        <div>
+                          <span className="block text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Quick Cash Tender:
+                          </span>
+                          <div className="flex flex-wrap gap-1">
+                            {[
+                              { label: 'Exact Cash', val: totals.grandTotal },
+                              { label: 'Rs. 500', val: 500 },
+                              { label: 'Rs. 1,000', val: 1000 },
+                              { label: 'Rs. 2,000', val: 2000 },
+                              { label: 'Rs. 5,000', val: 5000 },
+                            ].map((btn, idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => setTenderedAmount(String(btn.val))}
+                                className="cursor-pointer rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10.5px] font-bold text-slate-700 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-900 transition shadow-2xs"
+                              >
+                                {btn.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex flex-col justify-center items-center py-4 text-center">
+                        <span className="text-xs font-bold text-slate-800">
+                          {paymentMode === 'CARD' ? 'Card / POS Terminal Payment' : paymentMode === 'BANK' ? 'Online Bank Transfer / QR' : 'Customer Ledger Credit (Udhar)'}
+                        </span>
+                        <span className="text-[11px] text-slate-500 mt-0.5">
+                          Total Payable: <strong className="text-emerald-950 font-bold">{formatCurrency(totals.grandTotal, settings.currency_symbol)}</strong>
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* Footer FBR Compliance Disclaimer */}
-              <div className="mt-2 flex items-center gap-2 border-t border-slate-200/80 pt-1.5 text-[10px] text-slate-500 font-medium">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20" />
-                <span>
-                  Saved sales are stored locally in ERP database and can be edited or deleted until submitted to <strong className="font-bold text-slate-700">FBR</strong>.
+              {/* Footer Note */}
+              <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1.5 text-[10px] text-slate-500">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20" />
+                  <span>Terminal: <strong className="font-bold text-slate-700">{activeTerminal?.terminal_code || 'POS-01'}</strong> ({activeTerminal?.fbr_pos_id ? `FBR POS #${activeTerminal.fbr_pos_id}` : 'FBR Certified'})</span>
                 </span>
+                <span className="text-slate-400">Mode: {activeTerminal?.fbr_mode || 'MOCK'}</span>
               </div>
             </div>
 
@@ -1473,15 +1691,32 @@ export function PosSaleModal() {
                 </div>
               </div>
 
-              {/* PRINT & CHECKOUT BUTTON (Signature Emerald Green Gradient) */}
-              <button
-                type="button"
-                onClick={() => setShowPaymentModal(true)}
-                className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 py-2.5 text-center text-xs font-bold text-white shadow-md hover:from-emerald-700 hover:to-teal-800 active:scale-95 transition"
-              >
-                <Printer className="h-4 w-4" />
-                <span>Save &amp; Print (Ctrl+P / Ctrl+S)</span>
-              </button>
+              {/* ACTION BUTTONS: SIMPLE SAVE (Ctrl+S) & SAVE & PRINT (Ctrl+P) */}
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                {/* 1. SIMPLE SAVE */}
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleSaveAndSubmitSale(false)}
+                  className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-600 bg-white px-2 py-2.5 text-center text-xs font-bold text-emerald-800 shadow-2xs hover:bg-emerald-50 active:scale-95 transition disabled:opacity-50"
+                  title="Save sale into database and update stock without triggering receipt printer (Shortcut: Ctrl+S)"
+                >
+                  <Save className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>Save Bill (Ctrl+S)</span>
+                </button>
+
+                {/* 2. SAVE & PRINT */}
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleSaveAndSubmitSale(true)}
+                  className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 px-2 py-2.5 text-center text-xs font-bold text-white shadow-md hover:from-emerald-700 hover:to-teal-800 active:scale-95 transition disabled:opacity-50"
+                  title="Save sale and print 80mm thermal receipt (Shortcut: Ctrl+P)"
+                >
+                  <Printer className="h-4 w-4 shrink-0" />
+                  <span>Save &amp; Print (Ctrl+P)</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1667,17 +1902,27 @@ export function PosSaleModal() {
                   <button
                     type="button"
                     onClick={() => setShowPaymentModal(false)}
-                    className="flex-1 cursor-pointer rounded-xl border border-slate-300 bg-white py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 shadow-2xs transition"
+                    className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 shadow-2xs transition"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     disabled={submitting}
-                    onClick={() => void handleSaveAndSubmitSale()}
+                    onClick={() => void handleSaveAndSubmitSale(false)}
+                    className="flex-1 cursor-pointer rounded-xl border border-emerald-600 bg-white py-2.5 text-xs font-bold text-emerald-800 shadow-2xs hover:bg-emerald-50 active:scale-95 transition disabled:opacity-50"
+                  >
+                    <Save className="inline-block mr-1 h-3.5 w-3.5 text-emerald-600" />
+                    <span>Save Only</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => void handleSaveAndSubmitSale(true)}
                     className="flex-1 cursor-pointer rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 py-2.5 text-xs font-bold text-white shadow-md hover:from-emerald-700 hover:to-teal-800 disabled:opacity-50 transition active:scale-95"
                   >
-                    {submitting ? 'Submitting...' : 'Confirm & Print Invoice'}
+                    <Printer className="inline-block mr-1 h-3.5 w-3.5" />
+                    <span>{submitting ? 'Submitting...' : 'Save & Print'}</span>
                   </button>
                 </div>
               </div>

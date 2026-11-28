@@ -233,7 +233,7 @@ try {
         }
     }
 
-    if ($route === 'sales') {
+    if ($route === 'sales' || $route === 'sale') {
         if ($method === 'GET') {
             $res = mysql_get_sales_register($pdo, [
                 'branchId' => parse_opt_int($_GET['branchId'] ?? null),
