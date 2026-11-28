@@ -1125,24 +1125,39 @@ export function CompanyProfileModal() {
       {/* ========================================================================= */}
       {showCompanyDrawer && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl border border-slate-200">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <div className="flex items-center gap-2">
-                <Building2 className="h-5 w-5 text-emerald-600" />
-                <h3 className="text-base font-bold text-slate-900">
-                  {editingCompanyId ? 'Edit Business Entity Details' : 'Register New Business Entity'}
-                </h3>
+          <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-700/80 animate-in fade-in zoom-in-95 duration-150">
+            {/* Executive Midnight Navy Window Header */}
+            <div className="flex select-none items-center justify-between border-b border-slate-800 bg-gradient-to-r from-[#0a1829] via-[#0f243e] to-[#0a1829] px-4 py-3 text-white rounded-t-2xl">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 ring-1 ring-emerald-400/30">
+                  <Building2 className="h-5 w-5 text-emerald-400" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold tracking-wide text-white">
+                      {editingCompanyId ? 'Edit Business Entity Details' : 'Register New Business Entity'}
+                    </h3>
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/30">
+                      Multi-Tenant Entity
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    {editingCompanyId
+                      ? 'Update business organization info, NTN/STRN tax credentials & contacts'
+                      : 'Configure new business ledger, NTN/STRN tax credentials & billing profiles'}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCompanyDrawer(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-500/20 hover:text-rose-300"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveCompanyDrawer} className="space-y-3">
+            <form onSubmit={handleSaveCompanyDrawer} className="p-5 space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -1278,22 +1293,37 @@ export function CompanyProfileModal() {
       {/* ========================================================================= */}
       {companyToDelete && (
         <div className="fixed inset-0 z-70 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-rose-200">
-            <div className="flex items-center gap-3 border-b border-rose-100 pb-3 mb-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
-                <ShieldAlert className="h-5 w-5" />
+          <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-700/80 animate-in fade-in zoom-in-95 duration-150">
+            {/* Executive Midnight Navy Warning Header */}
+            <div className="flex select-none items-center justify-between border-b border-slate-800 bg-gradient-to-r from-[#0a1829] via-[#0f243e] to-[#0a1829] px-4 py-3 text-white rounded-t-2xl">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/20 ring-1 ring-rose-400/30">
+                  <ShieldAlert className="h-5 w-5 text-rose-400" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold tracking-wide text-white">
+                      Delete Company Entity
+                    </h3>
+                    <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-300 ring-1 ring-rose-400/30">
+                      Super Admin Guard
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Permanent cascade deletion of company entity and all linked assets
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  Delete Company Entity
-                </h3>
-                <span className="text-[11px] text-rose-600 font-semibold">
-                  Super Admin Security Authorization Required
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={() => setCompanyToDelete(null)}
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-500/20 hover:text-rose-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
-            <div className="space-y-3 text-xs text-slate-600">
+            <div className="p-5 space-y-3 text-xs text-slate-600">
               <p>
                 Are you sure you want to permanently delete the following business company entity?
               </p>

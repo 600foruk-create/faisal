@@ -1189,18 +1189,23 @@ export function UserLoginsModal() {
       {/* ========================================================================= */}
       {showDrawer && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
-          <div className="w-full max-w-xl rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
-                  <UserPlus className="h-5 w-5" />
+          <div className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-700/80 animate-in fade-in zoom-in-95 duration-150">
+            {/* Executive Midnight Navy Window Header */}
+            <div className="flex select-none items-center justify-between border-b border-slate-800 bg-gradient-to-r from-[#0a1829] via-[#0f243e] to-[#0a1829] px-4 py-3 text-white rounded-t-2xl">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 ring-1 ring-emerald-400/30">
+                  <UserPlus className="h-5 w-5 text-emerald-400" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    {editingUserId ? `Edit Staff Account Details (${uUsername})` : 'Register New Staff Account'}
-                  </h3>
-                  <p className="text-xs text-slate-500">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold tracking-wide text-white">
+                      {editingUserId ? `Edit Staff Account Details (${uUsername})` : 'Register New Staff Account'}
+                    </h3>
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/30">
+                      Security &amp; Access
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
                     {editingUserId
                       ? 'Edit staff profile details or reset security credentials'
                       : 'Create a new staff login, assign security role and company entity'}
@@ -1210,14 +1215,14 @@ export function UserLoginsModal() {
               <button
                 type="button"
                 onClick={() => setShowDrawer(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-500/20 hover:text-rose-300"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSaveUser} className="space-y-3">
+            <form onSubmit={handleSaveUser} className="p-5 space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 {/* Username */}
                 <div>

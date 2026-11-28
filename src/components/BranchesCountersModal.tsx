@@ -754,24 +754,37 @@ export function BranchesCountersModal() {
       {/* ========================================================================= */}
       {showDrawer && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
-          <div className="w-full max-w-xl rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <div className="flex items-center gap-2">
-                <Store className="h-5 w-5 text-emerald-600" />
-                <h3 className="text-base font-bold text-slate-900">
-                  {editingBranchId ? 'Edit Branch Outlet Configuration' : 'Provision New Branch & POS Counter'}
-                </h3>
+          <div className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-700/80 max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            {/* Executive Midnight Navy Window Header */}
+            <div className="flex select-none items-center justify-between border-b border-slate-800 bg-gradient-to-r from-[#0a1829] via-[#0f243e] to-[#0a1829] px-4 py-3 text-white rounded-t-2xl shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 ring-1 ring-emerald-400/30">
+                  <Store className="h-5 w-5 text-emerald-400" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold tracking-wide text-white">
+                      {editingBranchId ? 'Edit Branch Outlet Configuration' : 'Provision New Branch & POS Counter'}
+                    </h3>
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/30">
+                      FBR &amp; POS Setup
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Physical retail branch location, FBR billing counter and fiscal token configuration
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowDrawer(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-500/20 hover:text-rose-300"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveBranch} className="space-y-4">
+            <form onSubmit={handleSaveBranch} className="p-5 overflow-y-auto space-y-4">
               {/* Branch Outlet Details */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">

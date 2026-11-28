@@ -931,18 +931,24 @@ export function StockOpeningModal() {
         {/* ========================================================= */}
         {showImportModal && (
           <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs">
-            <div className="flex w-full max-w-lg flex-col rounded-xl border border-slate-200 bg-white shadow-2xl p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800">
-                    <FileSpreadsheet className="h-4 w-4" />
+            <div className="flex w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+              {/* Executive Midnight Navy Window Header */}
+              <div className="flex select-none items-center justify-between border-b border-slate-800 bg-gradient-to-r from-[#0a1829] via-[#0f243e] to-[#0a1829] px-4 py-3 text-white rounded-t-2xl shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 ring-1 ring-emerald-400/30">
+                    <FileSpreadsheet className="h-5 w-5 text-emerald-400" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      Import Stock from Excel / CSV
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Target: {currentBranch.display_name}
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold tracking-wide text-white">
+                        Import Stock from Excel / CSV
+                      </h3>
+                      <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/30">
+                        Bulk Ingestion
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Target Outlet: {currentBranch.display_name}
                     </p>
                   </div>
                 </div>
@@ -952,11 +958,13 @@ export function StockOpeningModal() {
                     setShowImportModal(false);
                     setImportSummary(null);
                   }}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-500/20 hover:text-rose-300"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
+
+              <div className="p-5 space-y-4">
 
               <div className="space-y-2">
                 <p className="text-xs text-slate-600">
@@ -1002,7 +1010,8 @@ export function StockOpeningModal() {
               </div>
             </div>
           </div>
-        )}
+        </div>
+      )}
       </div>
     </div>
   );

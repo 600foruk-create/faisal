@@ -1507,22 +1507,38 @@ export function DayClosingModal() {
       {/* ========================================================================= */}
       {showConfirmModal && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/70 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-center gap-3 text-amber-600">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100">
-                <AlertCircle className="h-6 w-6 text-amber-700" />
+          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-700/80 bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            {/* Executive Midnight Navy Window Header */}
+            <div className="flex select-none items-center justify-between border-b border-slate-800 bg-gradient-to-r from-[#0a1829] via-[#0f243e] to-[#0a1829] px-4 py-3 text-white rounded-t-2xl shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/20 ring-1 ring-amber-400/30">
+                  <AlertCircle className="h-5 w-5 text-amber-400" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold tracking-wide text-white">
+                      Confirm Day Closing
+                    </h3>
+                    <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 ring-1 ring-amber-400/30">
+                      Fiscal Lock
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    {activeBranch.display_name} • {closingDate}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Confirm Day Closing
-                </h3>
-                <span className="text-xs text-slate-500">
-                  {activeBranch.display_name} • {closingDate}
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={() => setShowConfirmModal(false)}
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-500/20 hover:text-rose-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
-            <p className="mt-3 text-xs text-slate-600 leading-relaxed">
+            <div className="p-5">
+              <p className="text-xs text-slate-600 leading-relaxed">
               Are you sure you want to finalize the day closing for{' '}
               <strong className="text-slate-900">{closingDate}</strong>? Once closed, this
               reconciliation will be permanently recorded in the fiscal audit log and a Z-Report
@@ -1577,7 +1593,8 @@ export function DayClosingModal() {
             </div>
           </div>
         </div>
-      )}
+      </div>
+    )}
     </>
   );
 }
