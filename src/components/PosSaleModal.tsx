@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   CloudUpload,
   CreditCard,
+  FileClock,
+  FolderClock,
   Keyboard,
   Landmark,
   Lock,
@@ -19,6 +21,7 @@ import {
   Plus,
   Printer,
   Receipt,
+  RefreshCw,
   RotateCcw,
   Save,
   Search,
@@ -911,176 +914,190 @@ export function PosSaleModal() {
         </div>
 
         {/* =========================================================================
-            2. Top Executive POS KPI Cards Ribbon (Matching Image 4 Standard)
+            2. OPTION A: UNIFIED EXECUTIVE SCOPE BAR (Single Sleek Luxury Ribbon)
         ========================================================================== */}
-        <div className="shrink-0 grid grid-cols-2 gap-2 border-b border-slate-200 bg-white p-2.5 sm:grid-cols-3 lg:grid-cols-5">
-          {/* Card 1: Current Invoice & Date */}
-          <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-2 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
-                Current Invoice
-              </span>
-              <Receipt className="h-3.5 w-3.5 text-slate-500" />
-            </div>
-            <div className="my-0.5 text-base font-black text-slate-900 tabular-nums">
-              {generatedInvoiceNo}
-            </div>
-            <span className="text-[9.5px] font-medium text-slate-500">
-              Date: {formatDisplayDate(getLocalIsoDate())}
-            </span>
-          </div>
-
-          {/* Card 2: Company & Operating Branch (Role-Based Multi-Tenant Security) */}
-          <div className="flex flex-col justify-between rounded-xl border border-sky-200 bg-sky-50/50 p-2 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-sky-800 uppercase tracking-wider flex items-center gap-1">
-                <Store className="h-3 w-3 text-sky-600" />
-                <span>Operating Branch</span>
-              </span>
-              {isCashier ? (
-                <span className="flex items-center gap-0.5 rounded-full bg-slate-200/80 px-1.5 py-0.2 text-[9px] font-bold text-slate-700">
-                  <Lock className="h-2.5 w-2.5 text-slate-600" />
-                  <span>Fixed</span>
-                </span>
-              ) : isCompanyAdmin ? (
-                <span className="flex items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800">
-                  <span>Branch Switch</span>
-                </span>
-              ) : (
-                <span className="flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.2 text-[9px] font-bold text-emerald-800">
-                  <span>Super Admin</span>
-                </span>
-              )}
-            </div>
-
-            <div className="my-0.5 space-y-1">
-              {/* Filter 1: Company / Business Entity */}
-              {isSuperAdmin ? (
-                <select
-                  value={selectedCompanyCode}
-                  onChange={(e) => {
-                    const co = e.target.value;
-                    setSelectedCompanyCode(co);
-                    const coBranches = branches.filter((b) => (b.company_code || 'SEASTONE') === co);
-                    if (coBranches.length > 0) {
-                      setBranchId(coBranches[0].id);
-                      setActiveBranchId(coBranches[0].id);
-                    }
-                  }}
-                  className="w-full rounded-lg border border-sky-300 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-900 shadow-2xs focus:border-sky-600 focus:outline-hidden"
-                >
-                  {companies.map((c) => (
-                    <option key={c.company_code} value={c.company_code}>
-                      🏢 {c.business_name} ({c.company_code})
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white/80 px-2 py-0.5 text-[11px] font-bold text-slate-800 shadow-2xs truncate">
-                  <span className="truncate">
-                    🏢 {companies.find((c) => c.company_code === selectedCompanyCode)?.business_name || settings.business_name || selectedCompanyCode}
-                  </span>
-                  <Lock className="h-2.5 w-2.5 text-slate-400 shrink-0 ml-1" />
+        <div className="shrink-0 border-b border-slate-200 bg-white px-3 sm:px-4 py-2 shadow-2xs">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+            {/* Left: Invoice ID & Scope Context Badge */}
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/90 px-2.5 py-1.5 shadow-2xs">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-white shadow-2xs">
+                  <Receipt className="h-4 w-4 text-emerald-400" />
                 </div>
-              )}
-
-              {/* Filter 2: Operating Branch */}
-              {isCashier ? (
-                <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white/80 px-2 py-0.5 text-xs font-black text-sky-950 shadow-2xs">
-                  <span className="truncate">
-                    📍 {branches.find((b) => b.id === branchId)?.code || 'MAIN'} - {branches.find((b) => b.id === branchId)?.name || 'Main Branch'}
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Bill</span>
+                    <span className="text-xs font-black text-slate-950 tabular-nums">{generatedInvoiceNo}</span>
+                  </div>
+                  <span className="text-[9.5px] font-semibold text-slate-600 block">
+                    {formatDisplayDate(getLocalIsoDate())}
                   </span>
-                  <Lock className="h-2.5 w-2.5 text-slate-400 shrink-0 ml-1" />
                 </div>
-              ) : (
-                <select
-                  value={branchId}
-                  onChange={(e) => {
-                    const id = Number(e.target.value);
-                    setBranchId(id);
-                    setActiveBranchId(id);
-                  }}
-                  className="w-full rounded-lg border border-sky-300 bg-white px-2 py-0.5 text-xs font-black text-sky-950 shadow-2xs focus:border-sky-600 focus:outline-hidden"
-                >
-                  {availableBranches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      📍 {b.code} - {b.name}
-                    </option>
-                  ))}
-                </select>
-              )}
+              </div>
             </div>
 
-            <div className="flex items-center justify-between text-[9.5px] font-medium text-sky-700">
-              <span>Counter: {activeTerminal?.terminal_code || 'POS-01'}</span>
-              <span>{isCashier ? 'Fixed Outlet' : `${availableBranches.length} Outlets Available`}</span>
-            </div>
-          </div>
+            {/* Center: Core Role-Based Filters (Corporate Entity + Operating Branch + Customer) */}
+            <div className="flex flex-1 flex-wrap items-center gap-2.5">
+              {/* Filter 1: Company Tenant Scope */}
+              <div className="flex-1 min-w-[180px]">
+                <div className="flex items-center justify-between mb-0.5">
+                  <label className="text-[9.5px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1">
+                    <Building2 className="h-3 w-3 text-sky-600" />
+                    <span>Company Entity</span>
+                  </label>
+                  {isSuperAdmin && (
+                    <span className="text-[8.5px] font-bold text-emerald-700 bg-emerald-50 px-1 rounded border border-emerald-200">
+                      Super Admin
+                    </span>
+                  )}
+                </div>
+                {isSuperAdmin ? (
+                  <div className="relative">
+                    <select
+                      value={selectedCompanyCode}
+                      onChange={(e) => {
+                        const co = e.target.value;
+                        setSelectedCompanyCode(co);
+                        const coBranches = branches.filter((b) => (b.company_code || 'SEASTONE') === co);
+                        if (coBranches.length > 0) {
+                          setBranchId(coBranches[0].id);
+                          setActiveBranchId(coBranches[0].id);
+                        }
+                      }}
+                      className="h-7 w-full rounded-lg border border-sky-300 bg-white px-2 text-xs font-black text-slate-900 shadow-2xs focus:border-sky-600 focus:outline-hidden"
+                    >
+                      {companies.map((c) => (
+                        <option key={c.company_code} value={c.company_code}>
+                          🏢 {c.business_name} ({c.company_code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div
+                    className="flex h-7 items-center justify-between rounded-lg border border-slate-200 bg-slate-50/80 px-2 text-xs font-bold text-slate-800 shadow-2xs"
+                    title="Company locked by administrative policy"
+                  >
+                    <span className="truncate">
+                      🏢 {companies.find((c) => c.company_code === selectedCompanyCode)?.business_name || settings.business_name || selectedCompanyCode}
+                    </span>
+                    <Lock className="h-3 w-3 text-slate-400 shrink-0 ml-1" />
+                  </div>
+                )}
+              </div>
 
-          {/* Card 3: Customer Account & Address */}
-          <div className="flex flex-col justify-between rounded-xl border border-emerald-200 bg-emerald-50/50 p-2 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
-                Customer Account
-              </span>
-              <User className="h-3.5 w-3.5 text-emerald-600" />
-            </div>
-            <div className="my-0.5 flex items-center gap-1">
-              <select
-                value={selectedCustomerId ?? ''}
-                onChange={(e) => setSelectedCustomerId(Number(e.target.value))}
-                className="w-full rounded-lg border border-emerald-300 bg-white px-2 py-0.5 text-xs font-bold text-slate-800 shadow-2xs focus:border-emerald-600 focus:outline-hidden"
-              >
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} {c.phone ? `(${c.phone})` : ''}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={openCustomerModal}
-                title="Open Customers Directory"
-                className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200 shadow-2xs transition"
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <span className="text-[9.5px] font-medium text-emerald-700 truncate">
-              Address: {customerAddress || 'Haripur'}
-            </span>
-          </div>
+              {/* Filter 2: Operating Branch Scope */}
+              <div className="flex-1 min-w-[180px]">
+                <div className="flex items-center justify-between mb-0.5">
+                  <label className="text-[9.5px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1">
+                    <Store className="h-3 w-3 text-sky-600" />
+                    <span>Operating Branch</span>
+                  </label>
+                  <span className="text-[8.5px] font-semibold text-slate-500">
+                    Counter: {activeTerminal?.terminal_code || 'POS-01'}
+                  </span>
+                </div>
+                {isCashier ? (
+                  <div
+                    className="flex h-7 items-center justify-between rounded-lg border border-slate-200 bg-slate-50/80 px-2 text-xs font-bold text-slate-800 shadow-2xs"
+                    title="Branch outlet fixed to cashier terminal"
+                  >
+                    <span className="truncate">
+                      📍 {branches.find((b) => b.id === branchId)?.code || 'MAIN'} - {branches.find((b) => b.id === branchId)?.name || 'Main Branch'}
+                    </span>
+                    <Lock className="h-3 w-3 text-slate-400 shrink-0 ml-1" />
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <select
+                      value={branchId}
+                      onChange={(e) => {
+                        const id = Number(e.target.value);
+                        setBranchId(id);
+                        setActiveBranchId(id);
+                      }}
+                      className="h-7 w-full rounded-lg border border-sky-300 bg-white px-2 text-xs font-black text-sky-950 shadow-2xs focus:border-sky-600 focus:outline-hidden"
+                    >
+                      {availableBranches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          📍 {b.code} - {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
 
-          {/* Card 4: FBR Fiscal Status */}
-          <div className="flex flex-col justify-between rounded-xl border border-teal-200 bg-teal-50/50 p-2 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-teal-800 uppercase tracking-wider">
-                Fiscal Certification
-              </span>
-              <CloudUpload className="h-3.5 w-3.5 text-teal-600" />
+              {/* Filter 3: Customer Account */}
+              <div className="flex-1 min-w-[200px]">
+                <div className="flex items-center justify-between mb-0.5">
+                  <label className="text-[9.5px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1">
+                    <User className="h-3 w-3 text-emerald-600" />
+                    <span>Customer Account</span>
+                  </label>
+                  <span className="text-[8.5px] font-medium text-emerald-700 truncate max-w-[120px]">
+                    {customerAddress || 'Walk-in (Cash)'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <div className="relative flex-1">
+                    <select
+                      value={selectedCustomerId ?? ''}
+                      onChange={(e) => setSelectedCustomerId(Number(e.target.value))}
+                      className="h-7 w-full rounded-lg border border-emerald-300 bg-white px-2 text-xs font-bold text-slate-800 shadow-2xs focus:border-emerald-600 focus:outline-hidden"
+                    >
+                      {customers.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} {c.phone ? `(${c.phone})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openCustomerModal}
+                    title="Open Customers Directory"
+                    className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200 shadow-2xs transition active:scale-95"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
             </div>
-            <div className="my-0.5 text-sm font-black text-teal-950 truncate">
-              {activeTerminal?.fbr_pos_id ? `POS-${activeTerminal.fbr_pos_id}` : 'FBR Verified'}
-            </div>
-            <span className="text-[9.5px] font-medium text-teal-700">
-              Real-Time Fiscal Synchronization
-            </span>
-          </div>
 
-          {/* Card 5: Active Basket Summary */}
-          <div className="flex flex-col justify-between rounded-xl border border-amber-200 bg-amber-50/50 p-2 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-amber-900 uppercase tracking-wider">
-                Active Basket
-              </span>
-              <Zap className="h-3.5 w-3.5 text-amber-600" />
+            {/* Right: Real-Time Badges (Active Basket & Fiscal FBR Certification) */}
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Basket Counter Badge */}
+              <div className="flex h-11 items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 shadow-2xs">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 text-white shadow-2xs">
+                  <ShoppingCart className="h-3.5 w-3.5" />
+                </div>
+                <div>
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-amber-900 block">Basket</span>
+                  <span className="text-xs font-black text-amber-950 tabular-nums block">
+                    {totals.qty} Qty • {totals.pieces} Pcs
+                  </span>
+                </div>
+              </div>
+
+              {/* FBR Certification Badge */}
+              <div className="flex h-11 items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/70 px-2.5 shadow-2xs">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-700 text-white shadow-2xs">
+                  <ShieldCheck className="h-4 w-4 text-emerald-300" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-xs font-black text-teal-950">
+                      POS-{activeTerminal?.fbr_pos_id || '104521'}
+                    </span>
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20 animate-pulse" />
+                  </div>
+                  <span className="text-[9px] font-semibold text-teal-700 block">
+                    FBR Certified Sync
+                  </span>
+                </div>
+              </div>
             </div>
-            <div className="my-0.5 text-base font-black text-amber-950 tabular-nums">
-              {totals.qty} Qty • {totals.pieces} Pcs
-            </div>
-            <span className="text-[9.5px] font-medium text-amber-800">
-              {calculatedRows.filter((r) => r.isFilled).length} Items in Current Cart
-            </span>
           </div>
         </div>
 
@@ -1485,97 +1502,97 @@ export function PosSaleModal() {
                   </div>
                 </div>
 
-                {/* 4 Unified Action Cards (Enhanced Purana Model with Executive Pastel Aesthetics) */}
-                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {/* 1: Hold Sale (F6) */}
+                {/* 4 Unified Action Cards (New Distinct High-End POS Logos & Styling) */}
+                <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {/* Card 1: Hold Sale (Park Bill) */}
                   <button
                     type="button"
                     onClick={() => void handleHoldSale()}
-                    className="group flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200/90 bg-gradient-to-b from-amber-50/80 to-amber-50/40 p-2 text-left shadow-2xs transition hover:border-amber-300 hover:bg-amber-100/80 hover:shadow-xs active:scale-95"
+                    className="group relative flex cursor-pointer items-center gap-3 rounded-xl border border-amber-200 bg-gradient-to-b from-amber-50 to-amber-100/50 p-2.5 text-left shadow-2xs transition hover:border-amber-400 hover:shadow-xs active:scale-95"
                     title="Park current cart to hold queue (Shortcut: F6)"
                   >
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white shadow-2xs transition group-hover:scale-105">
-                      <PauseCircle className="h-4.5 w-4.5" />
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-amber-600 to-amber-500 text-white shadow-sm ring-2 ring-amber-400/30 transition group-hover:scale-105">
+                      <FileClock className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between">
-                        <span className="block text-[11px] font-black text-amber-950 truncate">Hold Sale</span>
-                        <span className="rounded bg-amber-200/70 px-1 py-0.2 text-[8.5px] font-black text-amber-900">
+                        <span className="block text-xs font-black text-amber-950 truncate">Hold Sale</span>
+                        <span className="rounded-md border border-amber-300 bg-white/90 px-1.5 py-0.5 text-[9px] font-black text-amber-900 shadow-2xs">
                           F6
                         </span>
                       </div>
-                      <span className="text-[9.5px] font-semibold text-amber-700 block truncate">
-                        Park Cart
+                      <span className="text-[10px] font-semibold text-amber-700 block truncate mt-0.5">
+                        Park Current Bill
                       </span>
                     </div>
                   </button>
 
-                  {/* 2: Recall Sale (F7) */}
+                  {/* Card 2: Recall Sale (Load Parked) */}
                   <button
                     type="button"
                     onClick={() => void openRecallModal()}
-                    className="group flex cursor-pointer items-center gap-2 rounded-xl border border-indigo-200/90 bg-gradient-to-b from-indigo-50/80 to-indigo-50/40 p-2 text-left shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-100/80 hover:shadow-xs active:scale-95"
+                    className="group relative flex cursor-pointer items-center gap-3 rounded-xl border border-indigo-200 bg-gradient-to-b from-indigo-50 to-indigo-100/50 p-2.5 text-left shadow-2xs transition hover:border-indigo-400 hover:shadow-xs active:scale-95"
                     title="Load parked cart (Shortcut: F7)"
                   >
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-2xs transition group-hover:scale-105">
-                      <RotateCcw className="h-4.5 w-4.5" />
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-500 text-white shadow-sm ring-2 ring-indigo-400/30 transition group-hover:scale-105">
+                      <FolderClock className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between">
-                        <span className="block text-[11px] font-black text-indigo-950 truncate">Recall Sale</span>
-                        <span className="rounded bg-indigo-200/70 px-1 py-0.2 text-[8.5px] font-black text-indigo-900">
+                        <span className="block text-xs font-black text-indigo-950 truncate">Recall Sale</span>
+                        <span className="rounded-md border border-indigo-300 bg-white/90 px-1.5 py-0.5 text-[9px] font-black text-indigo-900 shadow-2xs">
                           F7
                         </span>
                       </div>
-                      <span className="text-[9.5px] font-semibold text-indigo-700 block truncate">
-                        {heldCount > 0 ? `${heldCount} Parked` : 'Load Cart'}
+                      <span className="text-[10px] font-semibold text-indigo-700 block truncate mt-0.5">
+                        {heldCount > 0 ? `${heldCount} Parked Bills` : 'Load Parked Bill'}
                       </span>
                     </div>
                   </button>
 
-                  {/* 3: Post to FBR */}
+                  {/* Card 3: Post to FBR (Fiscalize) */}
                   <button
                     type="button"
                     disabled={submitting}
                     onClick={() => setShowPaymentModal(true)}
-                    className="group flex cursor-pointer items-center gap-2 rounded-xl border border-sky-200/90 bg-gradient-to-b from-sky-50/80 to-sky-50/40 p-2 text-left shadow-2xs transition hover:border-sky-300 hover:bg-sky-100/80 hover:shadow-xs active:scale-95"
+                    className="group relative flex cursor-pointer items-center gap-3 rounded-xl border border-teal-200 bg-gradient-to-b from-teal-50 to-emerald-100/50 p-2.5 text-left shadow-2xs transition hover:border-teal-400 hover:shadow-xs active:scale-95"
                     title="Open checkout & fiscalize with FBR"
                   >
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-600 text-white shadow-2xs transition group-hover:scale-105">
-                      <CloudUpload className="h-4.5 w-4.5" />
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-teal-700 to-emerald-600 text-white shadow-sm ring-2 ring-teal-400/30 transition group-hover:scale-105">
+                      <ShieldCheck className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between">
-                        <span className="block text-[11px] font-black text-sky-950 truncate">Post to FBR</span>
-                        <span className="rounded bg-sky-200/70 px-1 py-0.2 text-[8.5px] font-black text-sky-900">
+                        <span className="block text-xs font-black text-teal-950 truncate">Post to FBR</span>
+                        <span className="rounded-md border border-teal-300 bg-white/90 px-1.5 py-0.5 text-[9px] font-black text-teal-900 shadow-2xs">
                           FBR
                         </span>
                       </div>
-                      <span className="text-[9.5px] font-semibold text-sky-700 block truncate">
-                        FBR Submit
+                      <span className="text-[10px] font-semibold text-teal-700 block truncate mt-0.5">
+                        Official Fiscal Seal
                       </span>
                     </div>
                   </button>
 
-                  {/* 4: Clear Sale (Esc) */}
+                  {/* Card 4: Clear Sale (Safe Reset) */}
                   <button
                     type="button"
                     onClick={clearAllRows}
-                    className="group flex cursor-pointer items-center gap-2 rounded-xl border border-rose-200/90 bg-gradient-to-b from-rose-50/80 to-rose-50/40 p-2 text-left shadow-2xs transition hover:border-rose-300 hover:bg-rose-100/80 hover:shadow-xs active:scale-95"
+                    className="group relative flex cursor-pointer items-center gap-3 rounded-xl border border-rose-200 bg-gradient-to-b from-rose-50 to-rose-100/50 p-2.5 text-left shadow-2xs transition hover:border-rose-400 hover:shadow-xs active:scale-95"
                     title="Reset and clear all rows (Shortcut: Esc)"
                   >
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-600 text-white shadow-2xs transition group-hover:scale-105">
-                      <Trash2 className="h-4.5 w-4.5" />
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-rose-600 to-red-500 text-white shadow-sm ring-2 ring-rose-400/30 transition group-hover:scale-105">
+                      <RefreshCw className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between">
-                        <span className="block text-[11px] font-black text-rose-950 truncate">Clear Sale</span>
-                        <span className="rounded bg-rose-200/70 px-1 py-0.2 text-[8.5px] font-black text-rose-900">
+                        <span className="block text-xs font-black text-rose-950 truncate">Reset Form</span>
+                        <span className="rounded-md border border-rose-300 bg-white/90 px-1.5 py-0.5 text-[9px] font-black text-rose-900 shadow-2xs">
                           Esc
                         </span>
                       </div>
-                      <span className="text-[9.5px] font-semibold text-rose-700 block truncate">
-                        Reset Form
+                      <span className="text-[10px] font-semibold text-rose-700 block truncate mt-0.5">
+                        Clear Terminal
                       </span>
                     </div>
                   </button>
