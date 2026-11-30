@@ -73,12 +73,24 @@ export function CompanyLogoModal() {
     branches,
     closeLogoModal,
     reloadContext,
+    activeUser,
   } = usePosContext();
 
-  // Multi-Tenant Companies List
+  // Platform Super Admin Check
+  const isSuperAdmin = useMemo(() => {
+    if (!activeUser) return false;
+    if (activeUser.company_code && activeUser.company_code !== 'SEASTONE') {
+      return false;
+    }
+    return (
+      activeUser.role === 'SUPER_ADMIN' ||
+      activeUser.username.toLowerCase() === 'faisal'
+    );
+  }, [activeUser]);
+
+  // Multi-Tenant Companies List (Filtered for Company Isolation)
   const tenantCompanies = useMemo(() => {
-    if (companies && companies.length > 0) return companies;
-    return [
+    let list = companies && companies.length > 0 ? companies : [
       {
         id: 1,
         company_code: 'SEASTONE',
@@ -90,7 +102,15 @@ export function CompanyLogoModal() {
         is_active: 1,
       },
     ];
-  }, [companies, settings, branches.length]);
+
+    if (!isSuperAdmin && activeUser?.company_code) {
+      const userCode = activeUser.company_code.toUpperCase();
+      const filtered = list.filter((c) => c.company_code.toUpperCase() === userCode);
+      if (filtered.length > 0) list = filtered;
+    }
+
+    return list;
+  }, [companies, settings, branches.length, isSuperAdmin, activeUser]);
 
   // Window Controls
   const [isMaximized, setIsMaximized] = useState(false);
@@ -98,6 +118,13 @@ export function CompanyLogoModal() {
 
   // Filter 1: Selected Company
   const [selectedCompanyId, setSelectedCompanyId] = useState<number>(tenantCompanies[0]?.id ?? 1);
+
+  // Auto-align selected company if list updates or user role restricts
+  useEffect(() => {
+    if (tenantCompanies.length > 0 && !tenantCompanies.some((c) => c.id === selectedCompanyId)) {
+      setSelectedCompanyId(tenantCompanies[0].id);
+    }
+  }, [tenantCompanies, selectedCompanyId]);
 
   // Logo Settings Form State
   const initialLogo = settings.logo_data_url || DEFAULT_SEASTONE_LOGO_DATA_URL;
@@ -319,17 +346,23 @@ export function CompanyLogoModal() {
               <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
                 Target Business Organization:
               </span>
-              <select
-                value={selectedCompanyId}
-                onChange={(e) => setSelectedCompanyId(Number(e.target.value))}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs transition focus:border-emerald-600 focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
-              >
-                {tenantCompanies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.business_name} ({c.company_code})
-                  </option>
-                ))}
-              </select>
+              {isSuperAdmin && tenantCompanies.length > 1 ? (
+                <select
+                  value={selectedCompanyId}
+                  onChange={(e) => setSelectedCompanyId(Number(e.target.value))}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs transition focus:border-emerald-600 focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
+                >
+                  {tenantCompanies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.business_name} ({c.company_code})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs">
+                  {activeCompanyRecord?.business_name || 'My Company'} ({activeCompanyRecord?.company_code || ''})
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-2 text-xs">

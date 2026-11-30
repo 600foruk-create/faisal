@@ -92,34 +92,71 @@ export function CompanyProfileModal() {
   const [companyToDelete, setCompanyToDelete] = useState<CompanyTenant | null>(null);
   const [deletingCompany, setDeletingCompany] = useState(false);
 
-  // Check if current user is Platform Super Admin (strictly Faisal or SUPER_ADMIN)
+  // Check if current user is Platform Super Admin (strictly Faisal or SUPER_ADMIN without specific company)
   const isSuperAdmin = useMemo(() => {
     if (!activeUser) return false;
+    if (activeUser.company_code && activeUser.company_code !== 'SEASTONE') {
+      return false;
+    }
     return (
       activeUser.role === 'SUPER_ADMIN' ||
       activeUser.username.toLowerCase() === 'faisal'
     );
   }, [activeUser]);
 
+  // Company assigned to non-Super Admin
+  const userCompany = useMemo(() => {
+    if (isSuperAdmin) return null;
+    const code = (activeUser?.company_code || 'SEASTONE').toUpperCase();
+    return companies.find((c) => c.company_code.toUpperCase() === code) || null;
+  }, [isSuperAdmin, activeUser, companies]);
+
+  // Companies visible based on role: Super Admin sees all, Company Admin sees ONLY their own!
+  const visibleCompanies = useMemo(() => {
+    if (isSuperAdmin) return companies;
+    if (!activeUser?.company_code) return companies.slice(0, 1);
+    const code = activeUser.company_code.toUpperCase();
+    return companies.filter((c) => c.company_code.toUpperCase() === code);
+  }, [isSuperAdmin, activeUser, companies]);
+
   // Sync state if settings update
   useEffect(() => {
-    setBusinessName(settings.business_name || '');
-    setSoftwareBrand(settings.software_brand || '');
-    setOwnerName(settings.owner_name || 'Faisal (Owner)');
-    setNtn(settings.ntn || '');
-    setStrn(settings.strn || '');
-    setPhone(settings.phone || '0945-822140');
-    setEmail(settings.email || 'info@seastone.pk');
-    setAddress(settings.address || 'Industrial Estate, Timergara, Lower Dir, KP');
-    setCurrencySymbol(settings.currency_symbol || 'Rs.');
-    setDefaultTaxRate(
-      settings.default_tax_rate !== undefined ? String(settings.default_tax_rate) : '18'
-    );
-    setDefaultOpeningCash(
-      settings.default_opening_cash !== undefined ? String(settings.default_opening_cash) : '5000'
-    );
-    setReceiptFooter(settings.receipt_footer || '');
-  }, [settings]);
+    if (!isSuperAdmin && userCompany) {
+      setBusinessName(userCompany.business_name || '');
+      setSoftwareBrand(settings.software_brand || '');
+      setOwnerName(userCompany.owner_name || 'Admin');
+      setNtn(userCompany.ntn || '');
+      setStrn(userCompany.strn || '');
+      setPhone(userCompany.phone || '');
+      setEmail(userCompany.email || '');
+      setAddress(userCompany.address || '');
+      setCurrencySymbol(userCompany.currency_symbol || 'Rs.');
+      setDefaultTaxRate(
+        userCompany.default_tax_rate !== undefined ? String(userCompany.default_tax_rate) : '18'
+      );
+      setDefaultOpeningCash(
+        settings.default_opening_cash !== undefined ? String(settings.default_opening_cash) : '5000'
+      );
+      setReceiptFooter(settings.receipt_footer || '');
+    } else {
+      setBusinessName(settings.business_name || '');
+      setSoftwareBrand(settings.software_brand || '');
+      setOwnerName(settings.owner_name || 'Faisal (Owner)');
+      setNtn(settings.ntn || '');
+      setStrn(settings.strn || '');
+      setPhone(settings.phone || '0945-822140');
+      setEmail(settings.email || 'info@seastone.pk');
+      setAddress(settings.address || 'Industrial Estate, Timergara, Lower Dir, KP');
+      setCurrencySymbol(settings.currency_symbol || 'Rs.');
+      setDefaultTaxRate(
+        settings.default_tax_rate !== undefined ? String(settings.default_tax_rate) : '18'
+      );
+      setDefaultOpeningCash(
+        settings.default_opening_cash !== undefined ? String(settings.default_opening_cash) : '5000'
+      );
+      setReceiptFooter(settings.receipt_footer || '');
+    }
+  }, [settings, isSuperAdmin, userCompany]);
 
   // Keyboard shortcut: ESC to close
   useEffect(() => {
@@ -153,32 +190,60 @@ export function CompanyProfileModal() {
 
     setSaving(true);
     try {
-      const payload = {
-        business_name: businessName.trim(),
-        software_brand: softwareBrand.trim(),
-        owner_name: ownerName.trim(),
-        ntn: ntn.trim(),
-        strn: strn.trim(),
-        phone: phone.trim(),
-        email: email.trim(),
-        address: address.trim(),
-        currency_symbol: currencySymbol.trim(),
-        default_tax_rate: Number(defaultTaxRate) || 18,
-        default_opening_cash: Number(defaultOpeningCash) || 0,
-        receipt_footer: receiptFooter.trim(),
-      };
+      if (!isSuperAdmin && userCompany) {
+        // Update assigned company tenant entity
+        const res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'company',
+            data: {
+              id: userCompany.id,
+              company_code: userCompany.company_code,
+              business_name: businessName.trim(),
+              owner_name: ownerName.trim(),
+              ntn: ntn.trim(),
+              strn: strn.trim(),
+              phone: phone.trim(),
+              email: email.trim(),
+              address: address.trim(),
+              currency_symbol: currencySymbol.trim(),
+              default_tax_rate: Number(defaultTaxRate) || 18,
+            },
+          }),
+        });
 
-      const res = await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'business',
-          data: payload,
-        }),
-      });
+        if (!res.ok) {
+          throw new Error('Failed to save company profile');
+        }
+      } else {
+        const payload = {
+          business_name: businessName.trim(),
+          software_brand: softwareBrand.trim(),
+          owner_name: ownerName.trim(),
+          ntn: ntn.trim(),
+          strn: strn.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
+          address: address.trim(),
+          currency_symbol: currencySymbol.trim(),
+          default_tax_rate: Number(defaultTaxRate) || 18,
+          default_opening_cash: Number(defaultOpeningCash) || 0,
+          receipt_footer: receiptFooter.trim(),
+        };
 
-      if (!res.ok) {
-        throw new Error('Failed to save company profile');
+        const res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'business',
+            data: payload,
+          }),
+        });
+
+        if (!res.ok) {
+          throw new Error('Failed to save company profile');
+        }
       }
 
       await reloadContext();
@@ -209,10 +274,10 @@ export function CompanyProfileModal() {
     setShowCompanyDrawer(true);
   };
 
-  // Open Drawer to Edit Existing Company (Super Admin Only)
+  // Open Drawer to Edit Existing Company (Super Admin, or Company Admin for their own company)
   const handleOpenEditCompany = (c: CompanyTenant) => {
-    if (!isSuperAdmin) {
-      showToast('Only Platform Super Admin is authorized to edit company details', 'error');
+    if (!isSuperAdmin && c.company_code.toUpperCase() !== (activeUser?.company_code || '').toUpperCase()) {
+      showToast('You are only authorized to edit your own company details', 'error');
       return;
     }
     setEditingCompanyId(c.id);
@@ -230,8 +295,8 @@ export function CompanyProfileModal() {
   // Submit Drawer Form (Add or Edit Company)
   const handleSaveCompanyDrawer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isSuperAdmin) {
-      showToast('Only Platform Super Admin is authorized to modify companies', 'error');
+    if (!isSuperAdmin && (!editingCompanyId || drawerCompanyCode.toUpperCase() !== (activeUser?.company_code || '').toUpperCase())) {
+      showToast('You are only authorized to modify your own company profile', 'error');
       return;
     }
     if (!drawerCompanyCode.trim() || !drawerCompanyName.trim()) {
@@ -569,9 +634,9 @@ export function CompanyProfileModal() {
                 }`}
               >
                 <Users className="h-4 w-4 text-sky-600" />
-                <span>All Companies List</span>
+                <span>{isSuperAdmin ? 'All Companies List' : 'My Company Entity'}</span>
                 <span className="rounded-full bg-sky-100 px-1.5 py-0.2 text-[10px] text-sky-800 font-extrabold tabular-nums">
-                  {companies.length || 1}
+                  {visibleCompanies.length || 1}
                 </span>
               </button>
             </div>
@@ -625,8 +690,8 @@ export function CompanyProfileModal() {
                       </div>
                     </div>
 
-                    {/* Switcher if multiple companies exist */}
-                    {companies.length > 1 && (
+                    {/* Switcher if multiple companies exist (Super Admin Only) */}
+                    {isSuperAdmin && companies.length > 1 && (
                       <div className="flex items-center gap-2">
                         <span className="text-[11px] font-bold text-slate-600">Company:</span>
                         <select
@@ -903,10 +968,10 @@ export function CompanyProfileModal() {
               <div className="space-y-4 max-w-4xl mx-auto">
                 {/* Security Restriction Banner if non-Super Admin */}
                 {!isSuperAdmin && (
-                  <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-3 text-xs text-amber-900 flex items-start gap-2.5 shadow-2xs">
-                    <Lock className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div className="rounded-xl border border-sky-300 bg-sky-50/90 p-3 text-xs text-sky-900 flex items-start gap-2.5 shadow-2xs">
+                    <ShieldCheck className="h-4 w-4 text-sky-700 shrink-0 mt-0.5" />
                     <div>
-                      <span className="font-bold">Super Admin Access Guard:</span> Adding, editing, or deleting registered companies is strictly reserved for the Software Owner / Super Admin.
+                      <span className="font-bold">Assigned Company Scope:</span> You are viewing and managing your company entity ({userCompany?.company_code || activeUser?.company_code || 'Assigned'}). You have full access to edit your company profile, contact, and tax credentials.
                     </div>
                   </div>
                 )}
@@ -915,10 +980,12 @@ export function CompanyProfileModal() {
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">
-                      Registered Companies Directory
+                      {isSuperAdmin ? 'Registered Companies Directory' : 'My Company Entity'}
                     </h3>
                     <p className="text-xs text-slate-500">
-                      Manage business entities, set active company, and configure company details
+                      {isSuperAdmin
+                        ? 'Manage business entities, set active company, and configure company details'
+                        : 'View and manage profile and tax registration for your assigned company'}
                     </p>
                   </div>
 
@@ -958,7 +1025,7 @@ export function CompanyProfileModal() {
                     </thead>
 
                     <tbody className="divide-y divide-slate-100">
-                      {companies.length === 0 ? (
+                      {visibleCompanies.length === 0 ? (
                         <tr className="hover:bg-slate-50/80 transition">
                           <td className="px-3 py-2.5 text-center font-bold text-slate-400 tabular-nums">1</td>
                           <td className="px-3 py-2.5 text-center font-bold text-slate-900 tabular-nums">SEASTONE</td>
@@ -985,9 +1052,10 @@ export function CompanyProfileModal() {
                           </td>
                         </tr>
                       ) : (
-                        companies.map((c, idx) => {
+                        visibleCompanies.map((c, idx) => {
                           const isCurrentActive = c.business_name === businessName;
                           const isMasterCompany = c.company_code.toUpperCase() === 'SEASTONE';
+                          const canEdit = isSuperAdmin || c.company_code.toUpperCase() === (activeUser?.company_code || '').toUpperCase();
 
                           return (
                             <tr key={c.id} className="hover:bg-slate-50/80 transition">
@@ -1037,7 +1105,7 @@ export function CompanyProfileModal() {
                                   )}
 
                                   {/* Edit button */}
-                                  {isSuperAdmin ? (
+                                  {canEdit ? (
                                     <button
                                       type="button"
                                       onClick={() => handleOpenEditCompany(c)}
@@ -1166,10 +1234,11 @@ export function CompanyProfileModal() {
                   <input
                     type="text"
                     required
+                    disabled={!isSuperAdmin}
                     value={drawerCompanyCode}
                     onChange={(e) => setDrawerCompanyCode(e.target.value.toUpperCase())}
                     placeholder="HARDWARE"
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 uppercase focus:border-sky-500 focus:outline-hidden"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 uppercase focus:border-sky-500 focus:outline-hidden disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                   />
                 </div>
                 <div>
