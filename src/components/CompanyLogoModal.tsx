@@ -8,20 +8,14 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  FileImage,
   Image as ImageIcon,
   ImagePlus,
-  Info,
   Maximize2,
   Minimize2,
   Minus,
-  Printer,
   Receipt,
   RefreshCw,
-  RotateCcw,
-  ShieldCheck,
   Sparkles,
-  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -116,7 +110,7 @@ export function CompanyLogoModal() {
   const [isMaximized, setIsMaximized] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
 
-  // Filter 1: Selected Company
+  // Selected Company
   const [selectedCompanyId, setSelectedCompanyId] = useState<number>(tenantCompanies[0]?.id ?? 1);
 
   // Auto-align selected company if list updates or user role restricts
@@ -133,7 +127,7 @@ export function CompanyLogoModal() {
   );
   const [currentLogoUrl, setCurrentLogoUrl] = useState<string>(initialLogo);
   const [selectedFileName, setSelectedFileName] = useState<string>('seastone-logo-official.png');
-  const [showCheckeredBg, setShowCheckeredBg] = useState<boolean>(true);
+  const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -173,25 +167,48 @@ export function CompanyLogoModal() {
     return tenantCompanies.find((c) => c.id === selectedCompanyId) || tenantCompanies[0];
   }, [tenantCompanies, selectedCompanyId]);
 
-  // Handle Local File Selection
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  // Process File Handler
+  const processFile = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      showToast('Please select a valid image file (.png, .jpg, .webp, or .svg)', 'error');
+      return;
+    }
     if (file.size > 3 * 1024 * 1024) {
       showToast('Image file size exceeds 3MB limit. Please choose a smaller image.', 'error');
       return;
     }
-
     try {
       const dataUrl = await resizeLogoFileToDataUrl(file);
       setCurrentLogoUrl(dataUrl);
       setSelectedFileName(file.name);
       setLogoMode('SET_NEW');
-      showToast(`Selected logo: ${file.name} (Auto-optimized for POS printing)`, 'success');
+      showToast(`Selected logo: ${file.name} (Optimized for POS printing)`, 'success');
     } catch {
       showToast('Failed to process image file. Ensure valid PNG, JPG, or SVG.', 'error');
     }
+  };
+
+  // Handle File Input Change
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) void processFile(file);
+  };
+
+  // Drag and Drop Handlers
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = () => {
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) void processFile(file);
   };
 
   // Reset to Default Official Seastone Logo
@@ -227,8 +244,8 @@ export function CompanyLogoModal() {
       await reloadContext();
       showToast(
         logoMode === 'DO_NOT_SHOW'
-          ? 'Logo disabled. System will use clean typography headers.'
-          : 'Company logo saved and applied across all POS terminals and receipts!',
+          ? 'Logo disabled. System will print clean typography headers.'
+          : 'Company logo saved and applied across all receipts and bills!',
         'success'
       );
     } catch (err) {
@@ -248,40 +265,44 @@ export function CompanyLogoModal() {
         className={`flex flex-col rounded-2xl bg-white shadow-2xl transition-all duration-200 border border-slate-300 overflow-hidden ${
           isMaximized
             ? 'fixed inset-1.5 w-[calc(100%-12px)] h-[calc(100%-12px)] max-w-none'
-            : 'w-full max-w-5xl h-[88vh] max-h-[860px]'
+            : 'w-full max-w-4xl max-h-[92vh]'
         }`}
       >
+        {/* Hidden File Input */}
+        <input
+          type="file"
+          ref={fileInputRef}
+          accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml,image/gif"
+          onChange={handleFileChange}
+          className="hidden"
+        />
+
         {/* =========================================================================
-            1. Title Bar (Executive Midnight Navy — Image 2 Standard)
+            1. Window Header (Midnight Navy Executive Bar)
         ========================================================================== */}
-        <div className="flex shrink-0 items-center justify-between border-b border-sky-500/25 bg-gradient-to-r from-[#091529] via-[#0e1f3d] to-[#132952] px-4 py-2.5 text-white select-none">
+        <div className="flex select-none items-center justify-between border-b border-slate-800 bg-gradient-to-r from-[#0a1829] via-[#0f243e] to-[#0a1829] px-4 py-2.5 text-white">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/20 text-sky-400 border border-sky-400/30">
-              <ImagePlus className="h-4 w-4 text-emerald-400" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 ring-1 ring-emerald-400/30">
+              <ImageIcon className="h-4 w-4 text-emerald-400" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-sm font-black tracking-wide uppercase text-white sm:text-base">
-                  Logo Settings &amp; Corporate Branding
-                </h1>
+                <h2 className="text-xs sm:text-sm font-bold tracking-wide text-white">
+                  Company Logo &amp; Receipt Branding
+                </h2>
                 <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-400/30">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Active Branding Engine
+                  Active
                 </span>
               </div>
-              <span className="text-[11px] text-slate-300">
-                Configure Company Logo for POS Thermal Receipts, Invoices, Delivery Challans, and Navigation Header
+              <span className="text-[10.5px] text-slate-300">
+                Configure brand graphics for 80mm cash bills, delivery challans, and invoices
               </span>
             </div>
           </div>
 
           {/* Window Controls */}
-          <div className="flex items-center gap-1.5">
-            <div className="hidden sm:flex items-center gap-1.5 rounded-lg bg-slate-900/60 px-2.5 py-1 text-xs border border-white/10 text-slate-300">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              <span className="font-semibold text-white">Administrator Mode</span>
-            </div>
-
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setIsMinimized(!isMinimized)}
@@ -313,9 +334,7 @@ export function CompanyLogoModal() {
         {toastMessage && (
           <div
             className={`flex shrink-0 items-center justify-between px-4 py-2 text-xs font-semibold ${
-              toastMessage.type === 'success'
-                ? 'bg-emerald-600 text-white'
-                : 'bg-rose-600 text-white'
+              toastMessage.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
             }`}
           >
             <div className="flex items-center gap-2">
@@ -337,189 +356,237 @@ export function CompanyLogoModal() {
         )}
 
         {/* =========================================================================
-            2. Top Scope Bar (Target Company Selection — Clean White & Slate)
+            2. Compact Scope & Mode Switcher Bar
         ========================================================================== */}
-        <div className="shrink-0 border-b border-slate-200 bg-slate-50/80 p-3 sm:p-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <Building2 className="h-4 w-4 text-sky-600" />
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                Target Business Organization:
-              </span>
-              {isSuperAdmin && tenantCompanies.length > 1 ? (
-                <select
-                  value={selectedCompanyId}
-                  onChange={(e) => setSelectedCompanyId(Number(e.target.value))}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs transition focus:border-emerald-600 focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
-                >
-                  {tenantCompanies.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.business_name} ({c.company_code})
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs">
-                  {activeCompanyRecord?.business_name || 'My Company'} ({activeCompanyRecord?.company_code || ''})
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-slate-500 font-semibold">Branding Status:</span>
-              <span
-                className={`rounded-md px-2.5 py-1 text-[11px] font-bold ${
-                  logoMode === 'DO_NOT_SHOW'
-                    ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                    : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                }`}
+        <div className="shrink-0 border-b border-slate-200 bg-slate-50/90 px-4 py-2 flex flex-wrap items-center justify-between gap-2.5">
+          {/* Target Business Entity */}
+          <div className="flex items-center gap-2">
+            <Building2 className="h-3.5 w-3.5 text-sky-600" />
+            <span className="text-xs font-bold text-slate-700">Business Entity:</span>
+            {isSuperAdmin && tenantCompanies.length > 1 ? (
+              <select
+                value={selectedCompanyId}
+                onChange={(e) => setSelectedCompanyId(Number(e.target.value))}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-800 shadow-2xs transition focus:border-emerald-600 focus:outline-hidden"
               >
-                {logoMode === 'DO_NOT_SHOW' ? 'Text-Only Mode' : 'Custom Logo Active'}
+                {tenantCompanies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.business_name} ({c.company_code})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-800 shadow-2xs">
+                {activeCompanyRecord?.business_name || 'My Company'} ({activeCompanyRecord?.company_code || ''})
               </span>
-            </div>
+            )}
+          </div>
+
+          {/* Segmented Logo Mode Tabs (Print With Logo vs Text-Only) */}
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs text-xs">
+            <button
+              type="button"
+              onClick={() => setLogoMode('SET_NEW')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 font-bold transition cursor-pointer ${
+                logoMode === 'SET_NEW'
+                  ? 'bg-emerald-600 text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Check className={`h-3 w-3 ${logoMode === 'SET_NEW' ? 'opacity-100' : 'opacity-0'}`} />
+              <span>Use Brand Logo</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLogoMode('DO_NOT_SHOW')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 font-bold transition cursor-pointer ${
+                logoMode === 'DO_NOT_SHOW'
+                  ? 'bg-amber-600 text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <EyeOff className="h-3 w-3" />
+              <span>Text-Only Mode</span>
+            </button>
           </div>
         </div>
 
         {/* =========================================================================
-            3. Scrollable Main Content Area (Clean White & Slate Body)
+            3. Main Workspace: Interactive Logo Dropzone (Left) + Live 80mm Receipt (Right)
         ========================================================================== */}
-        <div className="flex-1 overflow-y-auto bg-[#f8fafc] p-4 space-y-4">
-          {/* Upper Format Notice Note */}
-          <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900 flex items-start gap-2.5 shadow-2xs">
-            <Info className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-bold text-amber-950">Format Notice: </span>
-              <span>
-                Only <code className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900 font-bold">.png</code>,{' '}
-                <code className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900 font-bold">.jpg</code>,{' '}
-                <code className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900 font-bold">.jpeg</code>,{' '}
-                <code className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900 font-bold">.webp</code>, or{' '}
-                <code className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900 font-bold">.gif</code> files can be set as logo. Transparent PNG files are recommended for crisp thermal tickets.
-              </span>
-            </div>
-          </div>
-
-          {/* =========================================================================
-              Dual Interactive Preview Box (Brand HD vs 80mm Thermal Receipt Simulation)
-          ========================================================================== */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Left Column: Brand Preview Box (7 Cols) */}
-            <div className="lg:col-span-7 flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <ImageIcon className="h-4 w-4 text-emerald-600" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                    Corporate Logo Visual Frame
-                  </h3>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowCheckeredBg(!showCheckeredBg)}
-                    className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                    title="Toggle Checkered Transparency Grid"
-                  >
-                    {showCheckeredBg ? 'Grid: ON' : 'Grid: OFF'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleApplyDefaultLogo}
-                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 transition cursor-pointer"
-                  >
-                    <Sparkles className="h-3 w-3 text-emerald-600" />
-                    Reset Official Logo
-                  </button>
-                </div>
-              </div>
-
-              {/* Central Logo Box (Clean dashed container) */}
-              <div
-                className={`relative flex h-52 w-full items-center justify-center rounded-xl border-2 border-dashed transition p-4 ${
-                  logoMode === 'DO_NOT_SHOW'
-                    ? 'border-slate-300 bg-slate-100/70 text-slate-500'
-                    : 'border-emerald-400 bg-slate-50/50'
-                } ${
-                  showCheckeredBg && logoMode !== 'DO_NOT_SHOW'
-                    ? 'bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:16px_16px]'
-                    : ''
-                }`}
-              >
-                {logoMode === 'DO_NOT_SHOW' ? (
-                  <div className="text-center space-y-2">
-                    <EyeOff className="mx-auto h-8 w-8 text-slate-400" />
-                    <div className="text-xs font-bold text-slate-700">Logo Suppressed (Text-Only Mode)</div>
-                    <p className="text-[11px] text-slate-500 max-w-xs">
-                      The document headers will print clean corporate typography without graphics.
-                    </p>
+        <div className="flex-1 overflow-y-auto p-4 bg-slate-50/60">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 items-stretch">
+            {/* ------------------------------------------------------------------- */}
+            {/* LEFT COLUMN: INTERACTIVE LOGO UPLOADER & CONTROLS (7 COLS)          */}
+            {/* ------------------------------------------------------------------- */}
+            <div className="lg:col-span-7 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                      Brand Logo Asset
+                    </span>
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 border border-slate-200">
+                      {logoMode === 'DO_NOT_SHOW' ? 'Suppressed' : selectedFileName}
+                    </span>
                   </div>
-                ) : currentLogoUrl ? (
-                  <div className="flex flex-col items-center justify-center p-2">
-                    <img
-                      src={currentLogoUrl}
-                      alt={activeCompanyRecord.business_name}
-                      className="max-h-36 max-w-full object-contain filter drop-shadow-sm transition hover:scale-105"
-                    />
+
+                  {logoMode === 'SET_NEW' && (
+                    <button
+                      type="button"
+                      onClick={handleApplyDefaultLogo}
+                      title="Reset to official Seastone preset"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
+                    >
+                      <Sparkles className="h-3 w-3 text-emerald-600" />
+                      <span>Reset Official Preset</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Interactive Click-to-Upload & Drag-and-Drop Box */}
+                {logoMode === 'DO_NOT_SHOW' ? (
+                  <div
+                    onClick={() => setLogoMode('SET_NEW')}
+                    className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/50 p-6 text-center cursor-pointer hover:bg-amber-50 transition min-h-[190px]"
+                  >
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 text-amber-700 mb-2">
+                      <EyeOff className="h-5 w-5" />
+                    </div>
+                    <div className="text-xs font-bold text-amber-950">Text-Only Mode Is Currently Active</div>
+                    <p className="text-[11px] text-amber-800/90 max-w-sm mt-1">
+                      Thermal cash slips and invoice headers will print clean corporate text without graphic logos.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setLogoMode('SET_NEW');
+                      }}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-amber-700 transition"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      Switch to Logo Mode
+                    </button>
                   </div>
                 ) : (
-                  <div className="text-center space-y-2">
-                    <Upload className="mx-auto h-8 w-8 text-slate-400" />
-                    <div className="text-xs font-bold text-slate-700">No Logo Loaded</div>
-                    <p className="text-[11px] text-slate-500">
-                      Choose an image below to set your company logo
-                    </p>
+                  <div
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`group relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed transition p-4 cursor-pointer min-h-[190px] ${
+                      isDragging
+                        ? 'border-emerald-600 bg-emerald-50 scale-[0.99]'
+                        : 'border-slate-300 hover:border-emerald-500 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:16px_16px]'
+                    }`}
+                  >
+                    {currentLogoUrl ? (
+                      <div className="flex flex-col items-center justify-center">
+                        <img
+                          src={currentLogoUrl}
+                          alt={activeCompanyRecord.business_name}
+                          className="max-h-28 max-w-full object-contain filter drop-shadow-sm transition group-hover:scale-105"
+                        />
+                        <span className="mt-2.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-bold text-slate-700 shadow-2xs border border-slate-200 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600 transition">
+                          Click or drop image to replace logo
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="text-center space-y-1.5">
+                        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                          <Upload className="h-5 w-5" />
+                        </div>
+                        <div className="text-xs font-bold text-slate-800">
+                          Click to browse, or drag &amp; drop logo here
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          PNG, JPG, WebP, or SVG file (Max 3MB)
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
 
-              {/* Metadata strip */}
-              <div className="flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100 pt-2">
-                <span>Active File: <strong className="text-slate-800">{selectedFileName}</strong></span>
-                <span>Preview Scale: <strong className="text-emerald-700 font-bold">100% Vector Crisp</strong></span>
+              {/* Upload Controls & Specifications */}
+              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 transition"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Upload New Logo</span>
+                  </button>
+
+                  {logoMode === 'SET_NEW' && (
+                    <button
+                      type="button"
+                      onClick={() => setLogoMode('DO_NOT_SHOW')}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
+                    >
+                      <EyeOff className="h-3.5 w-3.5 text-slate-500" />
+                      <span>Text Only</span>
+                    </button>
+                  )}
+                </div>
+
+                <span className="text-[10.5px] text-slate-500 font-medium">
+                  Transparent PNG recommended for thermal paper
+                </span>
               </div>
             </div>
 
-            {/* Right Column: 80mm POS Thermal Receipt Simulator (5 Cols) */}
-            <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs flex flex-col justify-between">
+            {/* ------------------------------------------------------------------- */}
+            {/* RIGHT COLUMN: REALISTIC 80MM THERMAL RECEIPT SIMULATION (5 COLS)    */}
+            {/* ------------------------------------------------------------------- */}
+            <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-3">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2.5">
+                  <div className="flex items-center gap-1.5">
                     <Receipt className="h-4 w-4 text-sky-600" />
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
                       80mm Thermal Receipt Simulation
-                    </h3>
+                    </span>
                   </div>
-                  <span className="rounded bg-sky-100 border border-sky-300 px-2 py-0.5 text-[10px] font-bold text-sky-900">
+                  <span className="rounded bg-sky-100 border border-sky-300 px-1.5 py-0.2 text-[9.5px] font-bold text-sky-900">
                     Live Ticket
                   </span>
                 </div>
 
                 {/* Simulated Thermal Paper Slip */}
-                <div className="rounded-lg bg-white p-4 text-slate-900 shadow-md border border-slate-200 select-none font-sans text-xs">
+                <div className="rounded-lg bg-white p-3 text-slate-900 shadow-xs border border-slate-200 select-none font-sans text-xs">
                   {/* Top Logo on Receipt */}
                   {logoMode !== 'DO_NOT_SHOW' && currentLogoUrl && (
                     <div className="mb-2 text-center">
                       <img
                         src={currentLogoUrl}
                         alt="Receipt Logo"
-                        className="mx-auto h-12 max-w-[160px] object-contain filter grayscale contrast-125"
+                        className="mx-auto h-11 max-w-[150px] object-contain filter grayscale contrast-125"
                       />
                     </div>
                   )}
 
                   {/* Company Header */}
-                  <div className="text-center space-y-0.5 border-b border-dashed border-slate-400 pb-2">
-                    <div className="font-extrabold text-sm tracking-tight text-slate-950 uppercase">
+                  <div className="text-center space-y-0.5 border-b border-dashed border-slate-300 pb-1.5">
+                    <div className="font-extrabold text-xs tracking-tight text-slate-950 uppercase truncate">
                       {activeCompanyRecord.business_name}
                     </div>
-                    <div className="text-[10px] text-slate-600">Timber Market • Main Highway Timergara</div>
-                    <div className="text-[10px] text-slate-600">NTN: {settings.ntn || '4125890-7'} • Phone: 0945-822140</div>
+                    <div className="text-[9.5px] text-slate-600 truncate">
+                      {activeCompanyRecord.address || 'Timber Market • Main Highway'}
+                    </div>
+                    <div className="text-[9.5px] text-slate-600">
+                      NTN: {activeCompanyRecord.ntn || settings.ntn || '4125890-7'} • Ph: {activeCompanyRecord.phone || '0945-822140'}
+                    </div>
                   </div>
 
-                  {/* Ticket Details */}
-                  <div className="py-2 text-[10px] space-y-1 text-slate-700 border-b border-dashed border-slate-400">
+                  {/* Ticket Metadata */}
+                  <div className="py-1.5 text-[9.5px] space-y-0.5 text-slate-600 border-b border-dashed border-slate-300">
                     <div className="flex justify-between font-semibold">
-                      <span>Invoice #: SWT-A-000842</span>
+                      <span>Inv #: SWT-A-000842</span>
                       <span>Date: 21-Nov-2026</span>
                     </div>
                     <div className="flex justify-between">
@@ -529,147 +596,40 @@ export function CompanyLogoModal() {
                   </div>
 
                   {/* Sample Items */}
-                  <div className="py-2 text-[10px] space-y-1">
+                  <div className="py-1.5 text-[9.5px] space-y-1">
                     <div className="flex justify-between font-bold text-slate-900">
                       <span>2"X13' U-PVC Pipe (3 Pcs)</span>
-                      <span>Rs. 4,800.00</span>
+                      <span>Rs. 4,800</span>
                     </div>
                     <div className="flex justify-between font-bold text-slate-900">
                       <span>PVC Elbow 2" (6 Pcs)</span>
-                      <span>Rs. 960.00</span>
+                      <span>Rs. 960</span>
                     </div>
                   </div>
 
                   {/* Total Bar */}
-                  <div className="border-t border-slate-900 pt-1.5 font-extrabold text-xs flex justify-between">
+                  <div className="border-t border-slate-900 pt-1 font-black text-xs flex justify-between text-slate-950">
                     <span>NET TOTAL:</span>
                     <span>Rs. 5,760.00</span>
                   </div>
 
-                  <div className="mt-2 text-center text-[9px] text-slate-500 italic">
-                    Thank you for your business!
+                  <div className="mt-1.5 text-center text-[9px] text-slate-400 italic">
+                    Thank you for shopping with us!
                   </div>
                 </div>
               </div>
 
-              <p className="mt-2 text-[10px] text-slate-500 text-center">
-                Visual demonstration of thermal receipt printer output.
-              </p>
-            </div>
-          </div>
-
-          {/* =========================================================================
-              4. Mode Selection Controls (Clean Radio Cards)
-          ========================================================================== */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-              Logo Application Preference
-            </h3>
-
-            <div className="space-y-3">
-              {/* Radio 1: Set New Logo */}
-              <div
-                onClick={() => setLogoMode('SET_NEW')}
-                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3.5 transition cursor-pointer ${
-                  logoMode === 'SET_NEW'
-                    ? 'border-emerald-500 bg-emerald-50/50 shadow-2xs'
-                    : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`flex h-5 w-5 items-center justify-center rounded-full border-2 transition ${
-                      logoMode === 'SET_NEW'
-                        ? 'border-emerald-600 bg-emerald-600 text-white'
-                        : 'border-slate-400 bg-white'
-                    }`}
-                  >
-                    {logoMode === 'SET_NEW' && <div className="h-2 w-2 rounded-full bg-white" />}
-                  </div>
-                  <div>
-                    <span className="text-xs font-bold text-slate-900">Set New Logo</span>
-                    <p className="text-[11px] text-slate-600">
-                      Upload an official corporate graphic to print on thermal bills and invoices
-                    </p>
-                  </div>
-                </div>
-
-                {/* File Upload Button */}
-                <div className="flex items-center gap-2 pl-8 sm:pl-0">
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml,image/gif"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      fileInputRef.current?.click();
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 shadow-2xs transition cursor-pointer"
-                  >
-                    <Upload className="h-3.5 w-3.5 text-sky-600" />
-                    Choose File
-                  </button>
-                  <span className="text-xs text-slate-600 font-medium truncate max-w-[140px]">
-                    {selectedFileName}
-                  </span>
-                </div>
-              </div>
-
-              {/* Radio 2: Do Not Show Logo */}
-              <div
-                onClick={() => setLogoMode('DO_NOT_SHOW')}
-                className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 transition cursor-pointer ${
-                  logoMode === 'DO_NOT_SHOW'
-                    ? 'border-amber-500 bg-amber-50/50 shadow-2xs'
-                    : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`flex h-5 w-5 items-center justify-center rounded-full border-2 transition ${
-                      logoMode === 'DO_NOT_SHOW'
-                        ? 'border-amber-600 bg-amber-600 text-white'
-                        : 'border-slate-400 bg-white'
-                    }`}
-                  >
-                    {logoMode === 'DO_NOT_SHOW' && <div className="h-2 w-2 rounded-full bg-white" />}
-                  </div>
-                  <div>
-                    <span className="text-xs font-bold text-slate-900">Do Not Show Logo</span>
-                    <p className="text-[11px] text-slate-600">
-                      Prints text-only company title without graphic image (saves thermal paper space)
-                    </p>
-                  </div>
-                </div>
-
-                <span className="rounded bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                  Text Mode
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Lower Document Sync Note */}
-          <div className="rounded-xl border border-sky-200 bg-sky-50/80 p-3 text-xs text-sky-950 flex items-start gap-2.5 shadow-2xs">
-            <Info className="h-4 w-4 text-sky-600 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-bold text-sky-950">Document Sync: </span>
-              <span>
-                Your selected logo will be printed on your documents, customer cash receipts, delivery challans, and system day closings automatically across all physical branches.
+              <span className="mt-2 text-[10px] text-slate-400 text-center block">
+                Visual preview of 80mm cash receipt printer output
               </span>
             </div>
           </div>
         </div>
 
         {/* =========================================================================
-            5. Bottom Action Bar (Clean White Footer with Emerald Save)
+            4. Bottom Action Bar (Clean White Footer)
         ========================================================================== */}
-        <div className="shrink-0 flex items-center justify-between border-t border-slate-200 bg-white px-5 py-3">
+        <div className="shrink-0 flex items-center justify-between border-t border-slate-200 bg-white px-5 py-2.5">
           <div className="flex items-center gap-2 text-xs text-slate-600">
             <ImagePlus className="h-3.5 w-3.5 text-emerald-600" />
             <span>Target: <strong className="text-slate-900 font-bold">{activeCompanyRecord.business_name}</strong></span>
@@ -678,30 +638,30 @@ export function CompanyLogoModal() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleSaveLogo}
-              disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 px-6 py-2.5 text-xs font-bold text-white shadow-2xs hover:from-emerald-700 hover:to-teal-800 transition cursor-pointer disabled:opacity-50"
+              onClick={closeLogoModal}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
             >
-              {saving ? (
-                <>
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                  Saving Logo...
-                </>
-              ) : (
-                <>
-                  <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                  Save Logo
-                </>
-              )}
+              <X className="h-3.5 w-3.5" />
+              <span>Cancel</span>
             </button>
 
             <button
               type="button"
-              onClick={closeLogoModal}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-100 px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200 transition cursor-pointer"
+              onClick={handleSaveLogo}
+              disabled={saving}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 px-5 py-2 text-xs font-bold text-white shadow-2xs hover:from-emerald-700 hover:to-teal-800 transition disabled:opacity-50"
             >
-              <X className="h-3.5 w-3.5 stroke-[2.5]" />
-              Cancel
+              {saving ? (
+                <>
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                  <span>Save Logo</span>
+                </>
+              )}
             </button>
           </div>
         </div>
