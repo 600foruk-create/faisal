@@ -5,9 +5,14 @@ import type { Branch, BusinessSettings, CompanyTenant, HeldCartRecord, PosTermin
 
 interface PosContextValue {
   branches: Branch[];
+  allBranches: Branch[];
   terminals: PosTerminal[];
+  allTerminals: PosTerminal[];
   users: UserSummary[];
+  allUsers: UserSummary[];
   companies: CompanyTenant[];
+  allCompanies: CompanyTenant[];
+  isSuperAdmin: boolean;
   settings: BusinessSettings;
   activeBranchId: number | null;
   activeUser: UserSummary | null;
@@ -158,13 +163,50 @@ const DEFAULT_SETTINGS: BusinessSettings = {
 const PosContext = createContext<PosContextValue | null>(null);
 
 export function PosProvider({ children }: { children: React.ReactNode }) {
-  const [branches, setBranches] = useState<Branch[]>([]);
-  const [terminals, setTerminals] = useState<PosTerminal[]>([]);
-  const [users, setUsers] = useState<UserSummary[]>([]);
-  const [companies, setCompanies] = useState<CompanyTenant[]>([]);
+  const [rawBranches, setBranches] = useState<Branch[]>([]);
+  const [rawTerminals, setTerminals] = useState<PosTerminal[]>([]);
+  const [rawUsers, setUsers] = useState<UserSummary[]>([]);
+  const [rawCompanies, setCompanies] = useState<CompanyTenant[]>([]);
   const [settings, setSettings] = useState<BusinessSettings>(DEFAULT_SETTINGS);
   const [activeBranchId, setActiveBranchIdState] = useState<number | null>(null);
   const [activeUser, setActiveUserState] = useState<UserSummary | null>(null);
+
+  // Platform Super Admin Check
+  const isSuperAdmin = React.useMemo(() => {
+    if (!activeUser) return false;
+    if (activeUser.company_code && activeUser.company_code !== 'SEASTONE') return false;
+    return activeUser.role === 'SUPER_ADMIN' || activeUser.username.toLowerCase() === 'faisal';
+  }, [activeUser]);
+
+  // Active Company Code
+  const userCompanyCode = React.useMemo(() => {
+    return (activeUser?.company_code || 'SEASTONE').toUpperCase();
+  }, [activeUser]);
+
+  // Scoped Branches: Super Admin sees all, Company Admin sees only their own company branches
+  const branches = React.useMemo(() => {
+    if (isSuperAdmin) return rawBranches;
+    return rawBranches.filter((b) => (b.company_code || 'SEASTONE').toUpperCase() === userCompanyCode);
+  }, [isSuperAdmin, rawBranches, userCompanyCode]);
+
+  // Scoped Terminals: Only terminals belonging to scoped branches
+  const terminals = React.useMemo(() => {
+    if (isSuperAdmin) return rawTerminals;
+    const branchIds = new Set(branches.map((b) => b.id));
+    return rawTerminals.filter((t) => branchIds.has(t.branch_id));
+  }, [isSuperAdmin, rawTerminals, branches]);
+
+  // Scoped Users: Only users belonging to the same company
+  const users = React.useMemo(() => {
+    if (isSuperAdmin) return rawUsers;
+    return rawUsers.filter((u) => (u.company_code || 'SEASTONE').toUpperCase() === userCompanyCode);
+  }, [isSuperAdmin, rawUsers, userCompanyCode]);
+
+  // Scoped Companies: Only current company for non-super-admins
+  const companies = React.useMemo(() => {
+    if (isSuperAdmin) return rawCompanies;
+    return rawCompanies.filter((c) => c.company_code.toUpperCase() === userCompanyCode);
+  }, [isSuperAdmin, rawCompanies, userCompanyCode]);
   const [activeTerminalId, setActiveTerminalIdState] = useState<number | null>(1);
   const [activeShift, setActiveShiftState] = useState<'MORNING' | 'EVENING'>('MORNING');
   const [heldCount, setHeldCount] = useState(0);
@@ -356,12 +398,35 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
     void refreshHeldCount();
   }, [reloadContext, refreshHeldCount]);
 
+  // Enforce company branch isolation on session active branch
+  useEffect(() => {
+    if (!isSuperAdmin && branches.length > 0) {
+      if (activeBranchId === null || !branches.some((b) => b.id === activeBranchId)) {
+        setActiveBranchIdState(branches[0].id);
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem('pos_branch_id', String(branches[0].id));
+        }
+      }
+    }
+  }, [isSuperAdmin, branches, activeBranchId]);
+
   const setActiveBranchId = useCallback((branchId: number | null) => {
+    if (!isSuperAdmin) {
+      if (branchId === null || !branches.some((b) => b.id === branchId)) {
+        const fallback = branches[0]?.id ?? null;
+        setActiveBranchIdState(fallback);
+        if (typeof window !== 'undefined') {
+          if (fallback !== null) window.localStorage.setItem('pos_branch_id', String(fallback));
+          else window.localStorage.removeItem('pos_branch_id');
+        }
+        return;
+      }
+    }
     setActiveBranchIdState(branchId);
     if (typeof window !== 'undefined') {
       window.localStorage.setItem('pos_branch_id', branchId ? String(branchId) : 'ALL');
     }
-  }, []);
+  }, [isSuperAdmin, branches]);
 
   const setActiveTerminalId = useCallback((terminalId: number | null) => {
     setActiveTerminalIdState(terminalId);
@@ -464,8 +529,14 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
     <PosContext.Provider
       value={{
         branches,
+        allBranches: rawBranches,
         terminals,
+        allTerminals: rawTerminals,
         users,
+        allUsers: rawUsers,
+        companies,
+        allCompanies: rawCompanies,
+        isSuperAdmin,
         settings,
         activeBranchId,
         activeUser,
@@ -544,7 +615,6 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
         setIsInventoryBalanceModalOpen,
         openInventoryBalanceModal,
         closeInventoryBalanceModal,
-        companies,
         isCompanyModalOpen,
         setIsCompanyModalOpen,
         openCompanyModal,

@@ -6,8 +6,9 @@ import { createCustomer, deleteCustomer, getCustomers, updateCustomer } from '..
 export async function GET(req: NextRequest) {
   try {
     const branchId = parseOptionalInt(req.nextUrl.searchParams.get('branchId'));
+    const companyCode = req.nextUrl.searchParams.get('companyCode') || undefined;
     const db = getDb();
-    const customers = getCustomers(db, branchId);
+    const customers = getCustomers(db, branchId, companyCode);
     return jsonOk({ customers });
   } catch (err) {
     return jsonError(err, 500);

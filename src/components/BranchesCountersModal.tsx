@@ -64,11 +64,22 @@ export function BranchesCountersModal() {
   // Check if current user is Platform Super Admin (strictly Faisal / SUPER_ADMIN)
   const isSuperAdmin = useMemo(() => {
     if (!activeUser) return false;
+    if (activeUser.company_code && activeUser.company_code !== 'SEASTONE') return false;
     return (
       activeUser.role === 'SUPER_ADMIN' ||
       activeUser.username.toLowerCase() === 'faisal'
     );
   }, [activeUser]);
+
+  const currentCompanyCode = useMemo(() => {
+    return (activeUser?.company_code || 'SEASTONE').toUpperCase();
+  }, [activeUser]);
+
+  useEffect(() => {
+    if (!isSuperAdmin) {
+      setCompanyFilter(currentCompanyCode);
+    }
+  }, [isSuperAdmin, currentCompanyCode]);
 
   // Drawer / Form State for Add / Edit Branch & Terminal
   const [showDrawer, setShowDrawer] = useState(false);
@@ -179,6 +190,10 @@ export function BranchesCountersModal() {
 
   // Open Drawer to Edit Existing Branch
   const handleOpenEditBranch = (b: Branch) => {
+    if (!isSuperAdmin && (b.company_code || 'SEASTONE').toUpperCase() !== currentCompanyCode) {
+      showToast('You are only authorized to edit branches of your assigned company', 'error');
+      return;
+    }
     const t = terminals.find((term) => term.branch_id === b.id);
     setEditingBranchId(b.id);
     setEditingTerminalId(t?.id);
@@ -211,10 +226,16 @@ export function BranchesCountersModal() {
       return;
     }
 
-    // Security check: Only Super Admin can create new branches
-    if (!editingBranchId && !isSuperAdmin) {
-      showToast('Only Platform Super Admin is authorized to create new branches', 'error');
-      return;
+    // Security check: Only Super Admin can create new branches or cross-company assign
+    if (!isSuperAdmin) {
+      if (!editingBranchId) {
+        showToast('Only Platform Super Admin is authorized to create new branches', 'error');
+        return;
+      }
+      if (bCompanyCode.toUpperCase() !== currentCompanyCode) {
+        showToast('You cannot reassign branch to another company', 'error');
+        return;
+      }
     }
 
     setSaving(true);
@@ -530,8 +551,8 @@ export function BranchesCountersModal() {
 
             {/* Right Side: Company Filter, Search & Super Admin Provision Button */}
             <div className="flex flex-wrap items-center gap-2">
-              {/* Company Filter Dropdown */}
-              {companies.length > 0 && (
+              {/* Company Filter Dropdown (Super Admin Only) */}
+              {isSuperAdmin && companies.length > 1 && (
                 <div className="relative">
                   <Building2 className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-500" />
                   <select
@@ -919,7 +940,7 @@ export function BranchesCountersModal() {
                   <select
                     value={bCompanyCode}
                     onChange={(e) => setBCompanyCode(e.target.value)}
-                    disabled={Boolean(editingBranchId && !isSuperAdmin)}
+                    disabled={!isSuperAdmin}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-sky-500 focus:outline-hidden disabled:bg-slate-100"
                   >
                     {companies.map((c) => (
@@ -938,7 +959,7 @@ export function BranchesCountersModal() {
                     <input
                       type="text"
                       required
-                      disabled={Boolean(editingBranchId && !isSuperAdmin)}
+                      disabled={!isSuperAdmin}
                       value={bCode}
                       onChange={(e) => setBCode(e.target.value.toUpperCase())}
                       placeholder="SWT-C"

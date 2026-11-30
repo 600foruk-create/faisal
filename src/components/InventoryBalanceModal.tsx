@@ -45,6 +45,8 @@ export function InventoryBalanceModal() {
   const {
     branches,
     activeBranchId,
+    activeUser,
+    isSuperAdmin,
     settings,
     closeInventoryBalanceModal,
     openStockOpeningModal,
@@ -201,10 +203,14 @@ export function InventoryBalanceModal() {
 
   // Current Branch Label
   const currentBranchLabel = useMemo(() => {
-    if (branchId === 'ALL') return 'All Multi-Tenant Branches (Consolidated)';
+    if (branchId === 'ALL') {
+      return isSuperAdmin
+        ? 'All Multi-Tenant Branches (Consolidated)'
+        : `All Outlets (${activeUser?.company_code || 'Company'})`;
+    }
     const b = branches.find((br) => String(br.id) === branchId);
     return b ? b.display_name : `Branch #${branchId}`;
-  }, [branchId, branches]);
+  }, [branchId, branches, isSuperAdmin, activeUser]);
 
   // Print Inventory Sheet
   const handlePrint = () => {
@@ -391,7 +397,11 @@ export function InventoryBalanceModal() {
                   onChange={(e) => setBranchId(e.target.value)}
                   className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 font-bold text-slate-800 shadow-2xs focus:border-sky-500 focus:outline-hidden"
                 >
-                  <option value="ALL">All Multi-Tenant Branches (Consolidated)</option>
+                  <option value="ALL">
+                    {isSuperAdmin
+                      ? 'All Multi-Tenant Branches (Consolidated)'
+                      : `All Outlets (${activeUser?.company_code || 'Company'})`}
+                  </option>
                   {branches.map((b) => (
                     <option key={b.id} value={String(b.id)}>
                       {b.display_name}

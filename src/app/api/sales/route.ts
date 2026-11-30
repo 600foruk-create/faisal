@@ -8,6 +8,7 @@ export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
     const branchId = parseOptionalInt(sp.get('branchId'));
+    const companyCode = sp.get('companyCode') || undefined;
     const fromDate = sp.get('fromDate') || undefined;
     const toDate = sp.get('toDate') || undefined;
     const fbrStatus = (sp.get('fbrStatus') as FbrStatus | 'ALL' | null) || 'ALL';
@@ -20,6 +21,7 @@ export async function GET(req: NextRequest) {
     const db = getDb();
     const result = getSalesRegister(db, {
       branchId,
+      companyCode,
       fromDate,
       toDate,
       fbrStatus,

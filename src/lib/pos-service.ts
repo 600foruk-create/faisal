@@ -764,7 +764,7 @@ export function updateProductTaxRates(
   });
 }
 
-export function getCustomers(db: DatabaseSync, branchId?: number | null): Customer[] {
+export function getCustomers(db: DatabaseSync, branchId?: number | null, companyCode?: string): Customer[] {
   if (branchId) {
     return db
       .prepare(
@@ -774,6 +774,16 @@ export function getCustomers(db: DatabaseSync, branchId?: number | null): Custom
          ORDER BY is_walk_in DESC, name ASC`
       )
       .all(branchId) as unknown as Customer[];
+  }
+  if (companyCode) {
+    return db
+      .prepare(
+        `SELECT id, branch_id, name, phone, cnic, ntn, city, address, is_walk_in
+         FROM customers
+         WHERE branch_id IN (SELECT id FROM branches WHERE company_code = ?)
+         ORDER BY is_walk_in DESC, name ASC`
+      )
+      .all(companyCode.trim().toUpperCase()) as unknown as Customer[];
   }
   return db
     .prepare(
@@ -1386,6 +1396,7 @@ export function getSalesRegister(
   db: DatabaseSync,
   filters: {
     branchId?: number | null;
+    companyCode?: string;
     fromDate?: string;
     toDate?: string;
     fbrStatus?: FbrStatus | 'ALL';
@@ -1412,6 +1423,9 @@ export function getSalesRegister(
   if (filters.branchId) {
     where.push('i.branch_id = ?');
     params.push(filters.branchId);
+  } else if (filters.companyCode) {
+    where.push('i.branch_id IN (SELECT id FROM branches WHERE company_code = ?)');
+    params.push(filters.companyCode.trim().toUpperCase());
   }
   if (filters.fromDate) {
     where.push('i.invoice_date >= ?');
@@ -2336,11 +2350,24 @@ export function listDayClosings(db: DatabaseSync, branchId?: number | null): Day
 
 export function getReportsData(
   db: DatabaseSync,
-  filters: { branchId?: number | null; fromDate: string; toDate: string }
+  filters: { branchId?: number | null; companyCode?: string; fromDate: string; toDate: string }
 ) {
-  const { branchId = null, fromDate, toDate } = filters;
-  const branchWhere = branchId ? 'AND i.branch_id = ?' : '';
-  const baseParams: Array<string | number> = branchId ? [fromDate, toDate, branchId] : [fromDate, toDate];
+  const { branchId = null, companyCode, fromDate, toDate } = filters;
+  const branchWhere = branchId
+    ? 'AND i.branch_id = ?'
+    : companyCode
+    ? 'AND i.branch_id IN (SELECT id FROM branches WHERE company_code = ?)'
+    : '';
+  const branchCompWhere = branchId
+    ? 'AND b.id = ?'
+    : companyCode
+    ? 'AND b.company_code = ?'
+    : '';
+  const baseParams: Array<string | number> = branchId
+    ? [fromDate, toDate, branchId]
+    : companyCode
+    ? [fromDate, toDate, companyCode.trim().toUpperCase()]
+    : [fromDate, toDate];
 
   const branchComparison = db
     .prepare(
@@ -2355,11 +2382,11 @@ export function getReportsData(
        FROM branches b
        LEFT JOIN invoices i
          ON i.branch_id = b.id AND i.invoice_date >= ? AND i.invoice_date <= ?
-       WHERE b.is_active = 1 ${branchId ? 'AND b.id = ?' : ''}
+       WHERE b.is_active = 1 ${branchCompWhere}
        GROUP BY b.id
        ORDER BY net_sales DESC`
     )
-    .all(...(branchId ? [fromDate, toDate, branchId] : [fromDate, toDate])) as Array<{
+    .all(...(branchId ? [fromDate, toDate, branchId] : companyCode ? [fromDate, toDate, companyCode.trim().toUpperCase()] : [fromDate, toDate])) as Array<{
       branch_id: number;
       display_name: string;
       invoice_count: number;
@@ -2411,16 +2438,27 @@ export function getReportsData(
       return_tax: number;
     };
 
+  const fbrWhere = branchId
+    ? 'AND i.branch_id = ?'
+    : companyCode
+    ? 'AND i.branch_id IN (SELECT id FROM branches WHERE company_code = ?)'
+    : '';
+  const fbrParams = branchId
+    ? [branchId]
+    : companyCode
+    ? [companyCode.trim().toUpperCase()]
+    : [];
+
   const fbrLogs = db
     .prepare(
       `SELECT l.*
        FROM fbr_sync_logs l
        JOIN invoices i ON i.id = l.invoice_id
-       WHERE 1=1 ${branchId ? 'AND i.branch_id = ?' : ''}
+       WHERE 1=1 ${fbrWhere}
        ORDER BY l.created_at DESC, l.id DESC
        LIMIT 50`
     )
-    .all(...(branchId ? [branchId] : [])) as unknown as FbrSyncLogRecord[];
+    .all(...fbrParams) as unknown as FbrSyncLogRecord[];
 
   return {
     branchComparison,

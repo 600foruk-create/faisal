@@ -51,9 +51,15 @@ export function PasswordsModal() {
     branches,
     companies,
     settings,
+    activeUser,
+    isSuperAdmin,
     closePasswordsModal,
     reloadContext,
   } = usePosContext();
+
+  const currentCompanyCode = useMemo(() => {
+    return (activeUser?.company_code || 'SEASTONE').toUpperCase();
+  }, [activeUser]);
 
   // Multi-Tenant Companies List
   const tenantCompanies = useMemo(() => {
@@ -76,8 +82,16 @@ export function PasswordsModal() {
   const [isMaximized, setIsMaximized] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
 
-  // Filter 1: Company Selector (Default: SEASTONE)
-  const [selectedCompanyCode, setSelectedCompanyCode] = useState<string>('SEASTONE');
+  // Filter 1: Company Selector
+  const [selectedCompanyCode, setSelectedCompanyCode] = useState<string>(
+    isSuperAdmin ? 'SEASTONE' : (activeUser?.company_code || 'SEASTONE').toUpperCase()
+  );
+
+  useEffect(() => {
+    if (!isSuperAdmin) {
+      setSelectedCompanyCode(currentCompanyCode);
+    }
+  }, [isSuperAdmin, currentCompanyCode]);
 
   // Filter 2: Selected User / Staff Member
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
@@ -116,8 +130,12 @@ export function PasswordsModal() {
     return users.filter((u) => {
       const isSuper = isSuperAdminUser(u);
 
-      // Super Admin (Faisal) is available across all companies
-      if (isSuper) return true;
+      // Super Admin (Faisal) is available across all companies for Super Admin
+      if (isSuper && isSuperAdmin) return true;
+
+      if (!isSuperAdmin) {
+        return (u.company_code || 'SEASTONE').toUpperCase() === currentCompanyCode;
+      }
 
       if (selectedCompanyCode === 'ALL') return true;
 
@@ -129,17 +147,16 @@ export function PasswordsModal() {
       const bName = (u.branch_name || '').toLowerCase();
 
       const matchesBranch =
-        bName.includes(codeLower) || (compName && bName.includes(compName));
+        (u.company_code && u.company_code.toLowerCase() === codeLower) ||
+        bName.includes(codeLower) ||
+        (compName && bName.includes(compName));
       const isPrimarySeastone =
         codeLower === 'seastone' &&
-        (bName.includes('timergara') ||
-          bName.includes('mingora') ||
-          bName.includes('retail') ||
-          !u.branch_id);
+        (!u.company_code || u.company_code.toUpperCase() === 'SEASTONE');
 
       return matchesBranch || isPrimarySeastone;
     });
-  }, [users, selectedCompanyCode, tenantCompanies]);
+  }, [users, isSuperAdmin, currentCompanyCode, selectedCompanyCode, tenantCompanies]);
 
   // Keep selected user valid whenever company filter changes
   useEffect(() => {
@@ -207,6 +224,11 @@ export function PasswordsModal() {
     const targetUser = users.find((u) => u.id === selectedUserId);
     if (!targetUser) {
       showToast('User not found', 'error');
+      return;
+    }
+
+    if (!isSuperAdmin && (targetUser.company_code || 'SEASTONE').toUpperCase() !== currentCompanyCode) {
+      showToast('You are only authorized to reset credentials for your company staff', 'error');
       return;
     }
 
@@ -377,23 +399,29 @@ export function PasswordsModal() {
                   Step 1
                 </span>
               </div>
-              <select
-                value={selectedCompanyCode}
-                onChange={(e) => setSelectedCompanyCode(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-slate-50/50 px-3 py-2 text-xs font-bold text-slate-900 shadow-2xs transition hover:bg-white focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600"
-              >
-                <option value="SEASTONE">
-                  🏢 M/S SEASTONE PVC PIPE INDUSTRY (SEASTONE)
-                </option>
-                {tenantCompanies
-                  .filter((c) => c.company_code !== 'SEASTONE')
-                  .map((c) => (
-                    <option key={c.id} value={c.company_code}>
-                      🏢 {c.business_name} ({c.company_code})
-                    </option>
-                  ))}
-                <option value="ALL">🏢 All Companies (Global Directory)</option>
-              </select>
+              {isSuperAdmin ? (
+                <select
+                  value={selectedCompanyCode}
+                  onChange={(e) => setSelectedCompanyCode(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-slate-50/50 px-3 py-2 text-xs font-bold text-slate-900 shadow-2xs transition hover:bg-white focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                >
+                  <option value="SEASTONE">
+                    🏢 M/S SEASTONE PVC PIPE INDUSTRY (SEASTONE)
+                  </option>
+                  {tenantCompanies
+                    .filter((c) => c.company_code !== 'SEASTONE')
+                    .map((c) => (
+                      <option key={c.id} value={c.company_code}>
+                        🏢 {c.business_name} ({c.company_code})
+                      </option>
+                    ))}
+                  <option value="ALL">🏢 All Companies (Global Directory)</option>
+                </select>
+              ) : (
+                <div className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800">
+                  🏢 {tenantCompanies.find((c) => c.company_code === currentCompanyCode)?.business_name || currentCompanyCode} ({currentCompanyCode})
+                </div>
+              )}
             </div>
 
             {/* Filter 2: User Selector Card */}

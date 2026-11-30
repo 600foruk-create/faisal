@@ -93,9 +93,15 @@ export function UserRightsModal() {
     companies,
     branches,
     settings,
+    activeUser,
+    isSuperAdmin,
     closeUserRightsModal,
     reloadContext,
   } = usePosContext();
+
+  const currentCompanyCode = useMemo(() => {
+    return (activeUser?.company_code || 'SEASTONE').toUpperCase();
+  }, [activeUser]);
 
   // Multi-Tenant Companies List
   const tenantCompanies = useMemo(() => {
@@ -126,7 +132,10 @@ export function UserRightsModal() {
     if (!users || users.length === 0) return [];
 
     const matched = users.filter((u) => {
-      if (isSuperAdminUser(u)) return true;
+      if (isSuperAdminUser(u) && isSuperAdmin) return true;
+      if (!isSuperAdmin) {
+        return (u.company_code || 'SEASTONE').toUpperCase() === currentCompanyCode;
+      }
       if (u.branch_id) {
         const branch = branches.find((b) => b.id === u.branch_id);
         if (branch) return true;
@@ -330,6 +339,11 @@ export function UserRightsModal() {
       return;
     }
 
+    if (!isSuperAdmin && (activeSelectedUser.company_code || 'SEASTONE').toUpperCase() !== currentCompanyCode) {
+      showToast('You are only authorized to configure permissions for staff in your own company', 'error');
+      return;
+    }
+
     setSaving(true);
     try {
       const cleanMap: Record<string, any> = {};
@@ -482,17 +496,23 @@ export function UserRightsModal() {
                     Filter 1 of 2
                   </span>
                 </label>
-                <select
-                  value={selectedCompanyId}
-                  onChange={(e) => setSelectedCompanyId(Number(e.target.value))}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-2xs transition focus:border-sky-600 focus:outline-hidden focus:ring-1 focus:ring-sky-600"
-                >
-                  {tenantCompanies.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.business_name} ({c.company_code})
-                    </option>
-                  ))}
-                </select>
+                {isSuperAdmin ? (
+                  <select
+                    value={selectedCompanyId}
+                    onChange={(e) => setSelectedCompanyId(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-2xs transition focus:border-sky-600 focus:outline-hidden focus:ring-1 focus:ring-sky-600"
+                  >
+                    {tenantCompanies.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.business_name} ({c.company_code})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800">
+                    {tenantCompanies[0]?.business_name || currentCompanyCode} ({currentCompanyCode})
+                  </div>
+                )}
               </div>
 
               {/* Filter 2: Select User */}

@@ -1325,7 +1325,7 @@ function mysql_update_product_tax_rates(PDO $pdo, array $payload): array
     ];
 }
 
-function mysql_get_customers(PDO $pdo, ?int $branchId = null): array
+function mysql_get_customers(PDO $pdo, ?int $branchId = null, ?string $companyCode = null): array
 {
     if ($branchId) {
         $stmt = $pdo->prepare(
@@ -1335,6 +1335,16 @@ function mysql_get_customers(PDO $pdo, ?int $branchId = null): array
              ORDER BY is_walk_in DESC, name ASC'
         );
         $stmt->execute([$branchId]);
+        return array_map('cast_customer', $stmt->fetchAll());
+    }
+    if ($companyCode) {
+        $stmt = $pdo->prepare(
+            'SELECT id, branch_id, name, phone, cnic, ntn, is_walk_in
+             FROM customers
+             WHERE branch_id IN (SELECT id FROM branches WHERE company_code = ?)
+             ORDER BY is_walk_in DESC, name ASC'
+        );
+        $stmt->execute([trim(strtoupper($companyCode))]);
         return array_map('cast_customer', $stmt->fetchAll());
     }
     $rows = $pdo->query(
@@ -1587,6 +1597,9 @@ function mysql_get_sales_register(PDO $pdo, array $filters): array
     if (!empty($filters['branchId'])) {
         $where[] = 'i.branch_id = ?';
         $params[] = (int)$filters['branchId'];
+    } elseif (!empty($filters['companyCode'])) {
+        $where[] = 'i.branch_id IN (SELECT id FROM branches WHERE company_code = ?)';
+        $params[] = trim(strtoupper((string)$filters['companyCode']));
     }
     if (!empty($filters['fromDate'])) {
         $where[] = 'i.invoice_date >= ?';
@@ -2398,12 +2411,18 @@ function mysql_list_day_closings(PDO $pdo, ?int $branchId = null): array
     return array_map('cast_day_closing', $rows);
 }
 
-function mysql_get_reports_data(PDO $pdo, ?int $branchId, string $fromDate, string $toDate): array
+function mysql_get_reports_data(PDO $pdo, ?int $branchId, string $fromDate, string $toDate, ?string $companyCode = null): array
 {
-    $branchSql = $branchId ? 'AND i.branch_id = ?' : '';
-    $baseParams = $branchId ? [$fromDate, $toDate, $branchId] : [$fromDate, $toDate];
+    $branchSql = $branchId
+        ? 'AND i.branch_id = ?'
+        : ($companyCode ? 'AND i.branch_id IN (SELECT id FROM branches WHERE company_code = ?)' : '');
+    $baseParams = $branchId
+        ? [$fromDate, $toDate, $branchId]
+        : ($companyCode ? [$fromDate, $toDate, trim(strtoupper($companyCode))] : [$fromDate, $toDate]);
 
-    $bWhere = $branchId ? 'AND b.id = ?' : '';
+    $bWhere = $branchId
+        ? 'AND b.id = ?'
+        : ($companyCode ? 'AND b.company_code = ?' : '');
     $bStmt = $pdo->prepare(
         "SELECT
            b.id AS branch_id,

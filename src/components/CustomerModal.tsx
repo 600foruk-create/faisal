@@ -64,6 +64,8 @@ function getInitials(name: string): string {
 export function CustomerModal() {
   const {
     branches,
+    activeUser,
+    isSuperAdmin,
     closeCustomerModal,
     setSelectedCustomerId,
     triggerCustomerRefresh,
@@ -109,7 +111,10 @@ export function CustomerModal() {
   const loadCustomers = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/customers');
+      const url = !isSuperAdmin
+        ? `/api/customers?companyCode=${encodeURIComponent(activeUser?.company_code || 'SEASTONE')}`
+        : '/api/customers';
+      const res = await fetch(url);
       if (res.ok) {
         const data = (await res.json()) as { customers: Customer[] };
         setCustomers(data.customers || []);
@@ -119,7 +124,7 @@ export function CustomerModal() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isSuperAdmin, activeUser]);
 
   useEffect(() => {
     void loadCustomers();

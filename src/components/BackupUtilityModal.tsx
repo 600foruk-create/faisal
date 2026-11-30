@@ -543,17 +543,23 @@ export function BackupUtilityModal() {
                   {tenantCompanies.length} Registered
                 </span>
               </label>
-              <select
-                value={selectedCompanyId}
-                onChange={(e) => setSelectedCompanyId(Number(e.target.value))}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-2xs transition focus:border-sky-600 focus:outline-hidden focus:ring-1 focus:ring-sky-600"
-              >
-                {tenantCompanies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.business_name} ({c.company_code}) • Owner: {c.owner_name}
-                  </option>
-                ))}
-              </select>
+              {isSuperAdmin && tenantCompanies.length > 1 ? (
+                <select
+                  value={selectedCompanyId}
+                  onChange={(e) => setSelectedCompanyId(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-2xs transition focus:border-sky-600 focus:outline-hidden focus:ring-1 focus:ring-sky-600"
+                >
+                  {tenantCompanies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.business_name} ({c.company_code}) • Owner: {c.owner_name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800">
+                  {activeCompanyRecord.business_name} ({activeCompanyRecord.company_code})
+                </div>
+              )}
             </div>
 
             {/* Filter 2: Backup Scope Selector */}

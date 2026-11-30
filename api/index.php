@@ -201,7 +201,8 @@ try {
     if ($route === 'customers') {
         if ($method === 'GET') {
             $branchId = parse_opt_int($_GET['branchId'] ?? null);
-            json_out(['customers' => mysql_get_customers($pdo, $branchId)]);
+            $companyCode = !empty($_GET['companyCode']) ? trim((string)$_GET['companyCode']) : null;
+            json_out(['customers' => mysql_get_customers($pdo, $branchId, $companyCode)]);
         }
         if ($method === 'POST') {
             $body = read_json_body();
@@ -237,6 +238,7 @@ try {
         if ($method === 'GET') {
             $res = mysql_get_sales_register($pdo, [
                 'branchId' => parse_opt_int($_GET['branchId'] ?? null),
+                'companyCode' => !empty($_GET['companyCode']) ? trim((string)$_GET['companyCode']) : null,
                 'fromDate' => $_GET['fromDate'] ?? null,
                 'toDate' => $_GET['toDate'] ?? null,
                 'fbrStatus' => $_GET['fbrStatus'] ?? 'ALL',
@@ -343,9 +345,10 @@ try {
     if ($route === 'reports' && $method === 'GET') {
         $today = date('Y-m-d');
         $branchId = parse_opt_int($_GET['branchId'] ?? null);
+        $companyCode = !empty($_GET['companyCode']) ? trim((string)$_GET['companyCode']) : null;
         $fromDate = !empty($_GET['fromDate']) ? (string)$_GET['fromDate'] : $today;
         $toDate = !empty($_GET['toDate']) ? (string)$_GET['toDate'] : $today;
-        json_out(mysql_get_reports_data($pdo, $branchId, $fromDate, $toDate));
+        json_out(mysql_get_reports_data($pdo, $branchId, $fromDate, $toDate, $companyCode));
     }
 
     if ($route === 'settings') {

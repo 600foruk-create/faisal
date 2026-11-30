@@ -113,6 +113,7 @@ export function PosHeader() {
     activeTerminalId,
     activeShift,
     activeUser,
+    isSuperAdmin,
     setActiveBranchId,
     setActiveUser,
     logoutUser,
@@ -620,21 +621,23 @@ export function PosHeader() {
                         Branch View
                       </p>
                       <div className="space-y-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveBranchId(null);
-                            setBranchMenuOpen(false);
-                          }}
-                          className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium ${
-                            activeBranchId === null
-                              ? 'bg-emerald-50 text-emerald-800'
-                              : 'text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          <span>All Branches (Consolidated)</span>
-                          {activeBranchId === null && <Check className="h-3.5 w-3.5" />}
-                        </button>
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveBranchId(null);
+                              setBranchMenuOpen(false);
+                            }}
+                            className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium ${
+                              activeBranchId === null
+                                ? 'bg-emerald-50 text-emerald-800'
+                                : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span>All Branches (Consolidated)</span>
+                            {activeBranchId === null && <Check className="h-3.5 w-3.5" />}
+                          </button>
+                        )}
                         {branches.map((branch) => (
                           <button
                             key={branch.id}

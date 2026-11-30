@@ -69,6 +69,8 @@ export function GstTaxSummaryModal() {
   const {
     branches,
     activeBranchId,
+    activeUser,
+    isSuperAdmin,
     settings,
     closeGstTaxSummaryModal,
     openSalesRegisterModal,
@@ -120,6 +122,9 @@ export function GstTaxSummaryModal() {
         fromDate,
         toDate,
       });
+      if (!isSuperAdmin) {
+        params.set('companyCode', activeUser?.company_code || 'SEASTONE');
+      }
 
       const res = await fetch(`/api/reports?${params.toString()}`);
       if (res.ok) {
@@ -280,10 +285,14 @@ export function GstTaxSummaryModal() {
 
   // Active Branch Display
   const currentBranchLabel = useMemo(() => {
-    if (branchId === 'ALL') return 'All Multi-Tenant Branches (Consolidated)';
+    if (branchId === 'ALL') {
+      return isSuperAdmin
+        ? 'All Multi-Tenant Branches (Consolidated)'
+        : `All Outlets (${activeUser?.company_code || 'Company'})`;
+    }
     const found = branches.find((b) => String(b.id) === branchId);
     return found ? found.display_name : 'Selected Branch';
-  }, [branchId, branches]);
+  }, [branchId, branches, isSuperAdmin, activeUser]);
 
   return (
     <>
@@ -405,7 +414,11 @@ export function GstTaxSummaryModal() {
                   onChange={(e) => setBranchId(e.target.value)}
                   className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 font-bold text-slate-800 shadow-2xs focus:border-sky-500 focus:outline-hidden"
                 >
-                  <option value="ALL">All Multi-Tenant Branches (Consolidated)</option>
+                  <option value="ALL">
+                    {isSuperAdmin
+                      ? 'All Multi-Tenant Branches (Consolidated)'
+                      : `All Outlets (${activeUser?.company_code || 'Company'})`}
+                  </option>
                   {branches.map((b) => (
                     <option key={b.id} value={String(b.id)}>
                       {b.display_name}
