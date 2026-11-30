@@ -914,45 +914,35 @@ export function PosSaleModal() {
         </div>
 
         {/* =========================================================================
-            2. OPTION A: UNIFIED EXECUTIVE SCOPE BAR (Single Sleek Luxury Ribbon)
+            2. UNIFIED EXECUTIVE SCOPE BAR (Clean Minimalist Ribbon)
         ========================================================================== */}
         <div className="shrink-0 border-b border-slate-200 bg-white px-3 sm:px-4 py-2 shadow-2xs">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
             {/* Left: Invoice ID & Scope Context Badge */}
             <div className="flex items-center gap-2 shrink-0">
-              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/90 px-2.5 py-1.5 shadow-2xs">
+              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 shadow-2xs">
                 <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-white shadow-2xs">
-                  <Receipt className="h-4 w-4 text-emerald-400" />
+                  <Receipt className="h-3.5 w-3.5 text-emerald-400" />
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Bill</span>
-                    <span className="text-xs font-black text-slate-950 tabular-nums">{generatedInvoiceNo}</span>
+                    <span className="text-xs font-black text-slate-900 tabular-nums">{generatedInvoiceNo}</span>
                   </div>
-                  <span className="text-[9.5px] font-semibold text-slate-600 block">
+                  <span className="text-[9.5px] font-semibold text-slate-500 block">
                     {formatDisplayDate(getLocalIsoDate())}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Center: Core Role-Based Filters (Corporate Entity + Operating Branch + Customer) */}
-            <div className="flex flex-1 flex-wrap items-center gap-2.5">
-              {/* Filter 1: Company Tenant Scope */}
-              <div className="flex-1 min-w-[180px]">
-                <div className="flex items-center justify-between mb-0.5">
-                  <label className="text-[9.5px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1">
-                    <Building2 className="h-3 w-3 text-sky-600" />
-                    <span>Company Entity</span>
-                  </label>
-                  {isSuperAdmin && (
-                    <span className="text-[8.5px] font-bold text-emerald-700 bg-emerald-50 px-1 rounded border border-emerald-200">
-                      Super Admin
-                    </span>
-                  )}
-                </div>
+            {/* Center: Core Role-Based Filters (Company + Branch + Customer) */}
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              {/* Filter 1: Company Entity */}
+              <div className="flex-1 min-w-[190px]">
                 {isSuperAdmin ? (
                   <div className="relative">
+                    <Building2 className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                     <select
                       value={selectedCompanyCode}
                       onChange={(e) => {
@@ -964,7 +954,8 @@ export function PosSaleModal() {
                           setActiveBranchId(coBranches[0].id);
                         }
                       }}
-                      className="h-7 w-full rounded-lg border border-sky-300 bg-white px-2 text-xs font-black text-slate-900 shadow-2xs focus:border-sky-600 focus:outline-hidden"
+                      className="h-8 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-2 text-xs font-bold text-slate-900 shadow-2xs focus:border-emerald-600 focus:outline-hidden"
+                      title="Company Entity (Super Admin Access)"
                     >
                       {companies.map((c) => (
                         <option key={c.company_code} value={c.company_code}>
@@ -975,11 +966,14 @@ export function PosSaleModal() {
                   </div>
                 ) : (
                   <div
-                    className="flex h-7 items-center justify-between rounded-lg border border-slate-200 bg-slate-50/80 px-2 text-xs font-bold text-slate-800 shadow-2xs"
+                    className="flex h-8 items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 shadow-2xs"
                     title="Company locked by administrative policy"
                   >
-                    <span className="truncate">
-                      🏢 {companies.find((c) => c.company_code === selectedCompanyCode)?.business_name || settings.business_name || selectedCompanyCode}
+                    <span className="flex items-center gap-1.5 truncate">
+                      <Building2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                      <span className="truncate">
+                        {companies.find((c) => c.company_code === selectedCompanyCode)?.business_name || settings.business_name || selectedCompanyCode}
+                      </span>
                     </span>
                     <Lock className="h-3 w-3 text-slate-400 shrink-0 ml-1" />
                   </div>
@@ -987,28 +981,23 @@ export function PosSaleModal() {
               </div>
 
               {/* Filter 2: Operating Branch Scope */}
-              <div className="flex-1 min-w-[180px]">
-                <div className="flex items-center justify-between mb-0.5">
-                  <label className="text-[9.5px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1">
-                    <Store className="h-3 w-3 text-sky-600" />
-                    <span>Operating Branch</span>
-                  </label>
-                  <span className="text-[8.5px] font-semibold text-slate-500">
-                    Counter: {activeTerminal?.terminal_code || 'POS-01'}
-                  </span>
-                </div>
+              <div className="flex-1 min-w-[190px]">
                 {isCashier ? (
                   <div
-                    className="flex h-7 items-center justify-between rounded-lg border border-slate-200 bg-slate-50/80 px-2 text-xs font-bold text-slate-800 shadow-2xs"
+                    className="flex h-8 items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 shadow-2xs"
                     title="Branch outlet fixed to cashier terminal"
                   >
-                    <span className="truncate">
-                      📍 {branches.find((b) => b.id === branchId)?.code || 'MAIN'} - {branches.find((b) => b.id === branchId)?.name || 'Main Branch'}
+                    <span className="flex items-center gap-1.5 truncate">
+                      <Store className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                      <span className="truncate">
+                        {branches.find((b) => b.id === branchId)?.code || 'MAIN'} - {branches.find((b) => b.id === branchId)?.name || 'Main Branch'}
+                      </span>
                     </span>
                     <Lock className="h-3 w-3 text-slate-400 shrink-0 ml-1" />
                   </div>
                 ) : (
                   <div className="relative">
+                    <Store className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                     <select
                       value={branchId}
                       onChange={(e) => {
@@ -1016,7 +1005,8 @@ export function PosSaleModal() {
                         setBranchId(id);
                         setActiveBranchId(id);
                       }}
-                      className="h-7 w-full rounded-lg border border-sky-300 bg-white px-2 text-xs font-black text-sky-950 shadow-2xs focus:border-sky-600 focus:outline-hidden"
+                      className="h-8 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-2 text-xs font-bold text-slate-900 shadow-2xs focus:border-emerald-600 focus:outline-hidden"
+                      title="Operating Branch (Switchable for Admins)"
                     >
                       {availableBranches.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -1029,80 +1019,52 @@ export function PosSaleModal() {
               </div>
 
               {/* Filter 3: Customer Account */}
-              <div className="flex-1 min-w-[200px]">
-                <div className="flex items-center justify-between mb-0.5">
-                  <label className="text-[9.5px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1">
-                    <User className="h-3 w-3 text-emerald-600" />
-                    <span>Customer Account</span>
-                  </label>
-                  <span className="text-[8.5px] font-medium text-emerald-700 truncate max-w-[120px]">
-                    {customerAddress || 'Walk-in (Cash)'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <div className="relative flex-1">
-                    <select
-                      value={selectedCustomerId ?? ''}
-                      onChange={(e) => setSelectedCustomerId(Number(e.target.value))}
-                      className="h-7 w-full rounded-lg border border-emerald-300 bg-white px-2 text-xs font-bold text-slate-800 shadow-2xs focus:border-emerald-600 focus:outline-hidden"
-                    >
-                      {customers.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} {c.phone ? `(${c.phone})` : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={openCustomerModal}
-                    title="Open Customers Directory"
-                    className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200 shadow-2xs transition active:scale-95"
+              <div className="flex-1 min-w-[210px] flex items-center gap-1">
+                <div className="relative flex-1">
+                  <User className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                  <select
+                    value={selectedCustomerId ?? ''}
+                    onChange={(e) => setSelectedCustomerId(Number(e.target.value))}
+                    className="h-8 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-2 text-xs font-bold text-slate-800 shadow-2xs focus:border-emerald-600 focus:outline-hidden"
+                    title="Customer Account"
                   >
-                    <UserPlus className="h-3.5 w-3.5" />
-                  </button>
+                    {customers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} {c.phone ? `(${c.phone})` : ''}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+                <button
+                  type="button"
+                  onClick={openCustomerModal}
+                  title="Open Customers Directory"
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:border-emerald-600 hover:text-emerald-700 shadow-2xs transition active:scale-95"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                </button>
               </div>
             </div>
 
-            {/* Right: Real-Time Badges (Active Basket & Fiscal FBR Certification) */}
+            {/* Right: Clean Status Badges (Basket + FBR) */}
             <div className="flex items-center gap-2 shrink-0">
               {/* Basket Counter Badge */}
-              <div className="flex h-11 items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 shadow-2xs">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 text-white shadow-2xs">
-                  <ShoppingCart className="h-3.5 w-3.5" />
-                </div>
-                <div>
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-amber-900 block">Basket</span>
-                  <span className="text-xs font-black text-amber-950 tabular-nums block">
-                    {totals.qty} Qty • {totals.pieces} Pcs
-                  </span>
-                </div>
+              <div className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 shadow-2xs">
+                <ShoppingCart className="h-3.5 w-3.5 text-slate-500" />
+                <span>{totals.qty} Qty • {totals.pieces} Pcs</span>
               </div>
 
               {/* FBR Certification Badge */}
-              <div className="flex h-11 items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/70 px-2.5 shadow-2xs">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-700 text-white shadow-2xs">
-                  <ShieldCheck className="h-4 w-4 text-emerald-300" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-1">
-                    <span className="text-xs font-black text-teal-950">
-                      POS-{activeTerminal?.fbr_pos_id || '104521'}
-                    </span>
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20 animate-pulse" />
-                  </div>
-                  <span className="text-[9px] font-semibold text-teal-700 block">
-                    FBR Certified Sync
-                  </span>
-                </div>
+              <div className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 shadow-2xs">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20 animate-pulse" />
+                <span>POS-{activeTerminal?.fbr_pos_id || '104521'}</span>
               </div>
             </div>
           </div>
         </div>
 
         {/* =========================================================================
-            3. Dedicated Scope & Fast Action Bar (Omni Scanner + Unified Action Buttons)
+            3. Focused Fast Action Bar (Omni Barcode Scanner + Add Item Row)
         ========================================================================== */}
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-3 sm:px-4 py-2 shadow-2xs">
           {/* Left: Barcode / SKU Scanner Form */}
@@ -1115,86 +1077,31 @@ export function PosSaleModal() {
                 value={barcodeQuery}
                 onChange={(e) => setBarcodeQuery(e.target.value)}
                 placeholder="Scan Barcode / SKU (F2)..."
-                className="h-7.5 w-52 sm:w-60 rounded-lg border border-slate-300 bg-white py-0 pl-8 pr-2.5 text-xs font-semibold text-slate-800 placeholder:text-slate-400 shadow-2xs focus:border-emerald-600 focus:outline-hidden focus:ring-1 focus:ring-emerald-600 transition"
+                className="h-7.5 w-56 sm:w-72 rounded-lg border border-slate-300 bg-white py-0 pl-8 pr-2.5 text-xs font-semibold text-slate-800 placeholder:text-slate-400 shadow-2xs focus:border-emerald-600 focus:outline-hidden focus:ring-1 focus:ring-emerald-600 transition"
               />
             </div>
             <button
               type="submit"
-              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 px-3 text-xs font-bold text-white shadow-2xs transition active:scale-95"
+              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 text-xs font-bold text-white shadow-2xs transition active:scale-95"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Scan</span>
             </button>
           </form>
 
-          {/* Right: Unified Action Buttons Group (Style 2 Standard) */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* 1. Add Row */}
+          {/* Right: Fast Barcode Entry & Add Item Button (No Duplicates) */}
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-semibold text-slate-500 hidden sm:inline">
+              {calculatedRows.filter((r) => r.isFilled).length} Items in Cart
+            </span>
             <button
               type="button"
               onClick={addEmptyRow}
-              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-700 px-3 text-xs font-bold text-white shadow-2xs transition active:scale-95"
+              className="inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 px-3 text-xs font-bold text-white shadow-2xs transition active:scale-95"
+              title="Add a new blank line to cart (Shortcut: Insert)"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Add Row</span>
-            </button>
-
-            {/* 2. Recall (F7) */}
-            <button
-              type="button"
-              onClick={() => void openRecallModal()}
-              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-900 px-3 text-xs font-bold shadow-2xs transition active:scale-95"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-indigo-600" />
-              <span>Recall (F7)</span>
-            </button>
-
-            {/* 3. Hold Sale (F6) */}
-            <button
-              type="button"
-              onClick={() => void handleHoldSale()}
-              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-amber-200 bg-amber-50/80 hover:bg-amber-100 text-amber-900 px-3 text-xs font-bold shadow-2xs transition active:scale-95"
-            >
-              <PauseCircle className="h-3.5 w-3.5 text-amber-600" />
-              <span>Hold (F6)</span>
-            </button>
-
-            {/* 4. Delete Row */}
-            <button
-              type="button"
-              onClick={() => {
-                const filled = rows.filter((r) => r.itemCode || r.description || r.qty > 0);
-                if (filled.length > 0) {
-                  removeRow(filled[filled.length - 1].id);
-                } else if (rows.length > DEFAULT_ROW_COUNT) {
-                  removeRow(rows[rows.length - 1].id);
-                }
-              }}
-              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/80 hover:bg-rose-100 text-rose-800 px-2.5 text-xs font-bold shadow-2xs transition active:scale-95"
-              title="Delete last row"
-            >
-              <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-              <span>Delete</span>
-            </button>
-
-            {/* 5. Clear Sale */}
-            <button
-              type="button"
-              onClick={clearAllRows}
-              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 text-xs font-bold shadow-2xs transition active:scale-95"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
-              <span>Clear</span>
-            </button>
-
-            {/* 6. Checkout & Pay */}
-            <button
-              type="button"
-              onClick={() => setShowPaymentModal(true)}
-              className="inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 px-3.5 text-xs font-bold text-white shadow-2xs transition active:scale-95"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>Checkout (Ctrl+S)</span>
             </button>
           </div>
         </div>
@@ -1475,209 +1382,194 @@ export function PosSaleModal() {
         </div>
 
         {/* =========================================================================
-            5. FIXED BOTTOM SECTION: CASHIER ACTIONS & FINANCIAL TOTALS (STYLE 2 SYMMETRY)
+            5. FIXED BOTTOM SECTION: CASHIER OPERATIONS DOCK & FINANCIAL SUMMARY
         ========================================================================== */}
         <div className="shrink-0 px-3 pb-2 pt-0.5 bg-white">
           <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12">
-            {/* Left: Cashier Quick Actions & Terminal Deck (8 Cols - Enhanced Classic Model) */}
-            <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs lg:col-span-8">
+            {/* Left: Cashier Operations Dock (8 Cols - Ultra-Clean Executive Symmetry) */}
+            <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-2xs lg:col-span-8">
               <div>
-                {/* Header: Title and Status */}
-                <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                  <div className="flex items-center gap-1.5">
-                    <Zap className="h-3.5 w-3.5 text-amber-500" />
-                    <span className="text-[11px] font-black tracking-wider text-slate-800 uppercase">
-                      Cashier Quick Actions
+                {/* Header */}
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-md bg-slate-900 text-white font-bold text-[10px]">
+                      ⚡
+                    </span>
+                    <span className="text-xs font-bold tracking-wider text-slate-900 uppercase">
+                      Cashier Operations
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700">
+                  <div className="flex items-center gap-2 text-[10px]">
+                    <span className="flex items-center gap-1.5 font-bold text-emerald-700">
                       <span className="h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20 animate-pulse" />
-                      <span>Status: Ready for Sale</span>
+                      <span>Ready for Sale</span>
                     </span>
-                    <span className="hidden sm:inline-block text-[9.5px] text-slate-400">|</span>
-                    <span className="hidden sm:inline-block text-[9.5px] font-semibold text-slate-600">
+                    <span className="text-slate-300">|</span>
+                    <span className="font-semibold text-slate-600">
                       Terminal: <strong className="font-bold text-slate-800">{activeTerminal?.terminal_code || 'POS-01'}</strong>
                     </span>
                   </div>
                 </div>
 
-                {/* 4 Unified Action Cards (New Distinct High-End POS Logos & Styling) */}
-                <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  {/* Card 1: Hold Sale (Park Bill) */}
+                {/* 4 Sleek Horizontal Executive Action Buttons */}
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {/* Button 1: Hold Bill (F6) */}
                   <button
                     type="button"
                     onClick={() => void handleHoldSale()}
-                    className="group relative flex cursor-pointer items-center gap-3 rounded-xl border border-amber-200 bg-gradient-to-b from-amber-50 to-amber-100/50 p-2.5 text-left shadow-2xs transition hover:border-amber-400 hover:shadow-xs active:scale-95"
+                    className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 transition hover:border-amber-400 hover:bg-amber-50/60 active:scale-95 shadow-2xs group"
                     title="Park current cart to hold queue (Shortcut: F6)"
                   >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-amber-600 to-amber-500 text-white shadow-sm ring-2 ring-amber-400/30 transition group-hover:scale-105">
-                      <FileClock className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <span className="block text-xs font-black text-amber-950 truncate">Hold Sale</span>
-                        <span className="rounded-md border border-amber-300 bg-white/90 px-1.5 py-0.5 text-[9px] font-black text-amber-900 shadow-2xs">
-                          F6
-                        </span>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white shadow-2xs group-hover:scale-105 transition">
+                        <FileClock className="h-4 w-4" />
                       </div>
-                      <span className="text-[10px] font-semibold text-amber-700 block truncate mt-0.5">
-                        Park Current Bill
-                      </span>
+                      <div className="text-left truncate">
+                        <span className="block text-xs font-bold text-slate-900 leading-tight">Hold Bill</span>
+                        <span className="text-[10px] text-slate-500 font-medium">Park Cart</span>
+                      </div>
                     </div>
+                    <span className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[9.5px] font-bold text-slate-700 shadow-2xs">
+                      F6
+                    </span>
                   </button>
 
-                  {/* Card 2: Recall Sale (Load Parked) */}
+                  {/* Button 2: Recall Bill (F7) */}
                   <button
                     type="button"
                     onClick={() => void openRecallModal()}
-                    className="group relative flex cursor-pointer items-center gap-3 rounded-xl border border-indigo-200 bg-gradient-to-b from-indigo-50 to-indigo-100/50 p-2.5 text-left shadow-2xs transition hover:border-indigo-400 hover:shadow-xs active:scale-95"
+                    className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 transition hover:border-indigo-400 hover:bg-indigo-50/60 active:scale-95 shadow-2xs group"
                     title="Load parked cart (Shortcut: F7)"
                   >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-500 text-white shadow-sm ring-2 ring-indigo-400/30 transition group-hover:scale-105">
-                      <FolderClock className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <span className="block text-xs font-black text-indigo-950 truncate">Recall Sale</span>
-                        <span className="rounded-md border border-indigo-300 bg-white/90 px-1.5 py-0.5 text-[9px] font-black text-indigo-900 shadow-2xs">
-                          F7
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-2xs group-hover:scale-105 transition">
+                        <FolderClock className="h-4 w-4" />
+                      </div>
+                      <div className="text-left truncate">
+                        <span className="block text-xs font-bold text-slate-900 leading-tight">Recall Bill</span>
+                        <span className="text-[10px] text-slate-500 font-medium">
+                          {heldCount > 0 ? `${heldCount} Parked` : 'Load Cart'}
                         </span>
                       </div>
-                      <span className="text-[10px] font-semibold text-indigo-700 block truncate mt-0.5">
-                        {heldCount > 0 ? `${heldCount} Parked Bills` : 'Load Parked Bill'}
-                      </span>
                     </div>
+                    <span className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[9.5px] font-bold text-slate-700 shadow-2xs">
+                      F7
+                    </span>
                   </button>
 
-                  {/* Card 3: Post to FBR (Fiscalize) */}
+                  {/* Button 3: FBR Fiscalize */}
                   <button
                     type="button"
                     disabled={submitting}
                     onClick={() => setShowPaymentModal(true)}
-                    className="group relative flex cursor-pointer items-center gap-3 rounded-xl border border-teal-200 bg-gradient-to-b from-teal-50 to-emerald-100/50 p-2.5 text-left shadow-2xs transition hover:border-teal-400 hover:shadow-xs active:scale-95"
+                    className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 transition hover:border-teal-400 hover:bg-teal-50/60 active:scale-95 shadow-2xs group"
                     title="Open checkout & fiscalize with FBR"
                   >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-teal-700 to-emerald-600 text-white shadow-sm ring-2 ring-teal-400/30 transition group-hover:scale-105">
-                      <ShieldCheck className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <span className="block text-xs font-black text-teal-950 truncate">Post to FBR</span>
-                        <span className="rounded-md border border-teal-300 bg-white/90 px-1.5 py-0.5 text-[9px] font-black text-teal-900 shadow-2xs">
-                          FBR
-                        </span>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-white shadow-2xs group-hover:scale-105 transition">
+                        <ShieldCheck className="h-4 w-4" />
                       </div>
-                      <span className="text-[10px] font-semibold text-teal-700 block truncate mt-0.5">
-                        Official Fiscal Seal
-                      </span>
+                      <div className="text-left truncate">
+                        <span className="block text-xs font-bold text-slate-900 leading-tight">Post to FBR</span>
+                        <span className="text-[10px] text-slate-500 font-medium">Fiscalize</span>
+                      </div>
                     </div>
+                    <span className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[9.5px] font-bold text-slate-700 shadow-2xs">
+                      FBR
+                    </span>
                   </button>
 
-                  {/* Card 4: Clear Sale (Safe Reset) */}
+                  {/* Button 4: Clear Form (Esc) */}
                   <button
                     type="button"
                     onClick={clearAllRows}
-                    className="group relative flex cursor-pointer items-center gap-3 rounded-xl border border-rose-200 bg-gradient-to-b from-rose-50 to-rose-100/50 p-2.5 text-left shadow-2xs transition hover:border-rose-400 hover:shadow-xs active:scale-95"
+                    className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 transition hover:border-rose-400 hover:bg-rose-50/60 active:scale-95 shadow-2xs group"
                     title="Reset and clear all rows (Shortcut: Esc)"
                   >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-rose-600 to-red-500 text-white shadow-sm ring-2 ring-rose-400/30 transition group-hover:scale-105">
-                      <RefreshCw className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <span className="block text-xs font-black text-rose-950 truncate">Reset Form</span>
-                        <span className="rounded-md border border-rose-300 bg-white/90 px-1.5 py-0.5 text-[9px] font-black text-rose-900 shadow-2xs">
-                          Esc
-                        </span>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-600 text-white shadow-2xs group-hover:scale-105 transition">
+                        <RefreshCw className="h-4 w-4" />
                       </div>
-                      <span className="text-[10px] font-semibold text-rose-700 block truncate mt-0.5">
-                        Clear Terminal
-                      </span>
+                      <div className="text-left truncate">
+                        <span className="block text-xs font-bold text-slate-900 leading-tight">Reset Form</span>
+                        <span className="text-[10px] text-slate-500 font-medium">Clear All</span>
+                      </div>
                     </div>
+                    <span className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[9.5px] font-bold text-slate-700 shadow-2xs">
+                      Esc
+                    </span>
                   </button>
                 </div>
               </div>
 
-              {/* Bottom Hotkeys Guide & Compliance Strip (Fills Dead Whitespace With High Utility) */}
-              <div className="mt-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-2 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
-                  <div className="flex flex-wrap items-center gap-1.5 font-medium text-slate-700">
-                    <span className="text-slate-400 font-bold uppercase tracking-wider text-[9px]">Hotkeys:</span>
-                    <span className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 border border-slate-200 shadow-2xs font-semibold">
-                      <kbd className="font-bold text-sky-800">F2</kbd> Scan Barcode
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 border border-slate-200 shadow-2xs font-semibold">
-                      <kbd className="font-bold text-amber-800">F6</kbd> Hold
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 border border-slate-200 shadow-2xs font-semibold">
-                      <kbd className="font-bold text-indigo-800">F7</kbd> Recall
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 border border-slate-200 shadow-2xs font-semibold">
-                      <kbd className="font-bold text-emerald-700">Ctrl+S</kbd> Save Bill
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 border border-slate-200 shadow-2xs font-semibold">
-                      <kbd className="font-bold text-teal-700">Ctrl+P</kbd> Save &amp; Print
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 border border-slate-200 shadow-2xs font-semibold">
-                      <kbd className="font-bold text-rose-700">Esc</kbd> Clear
-                    </span>
-                  </div>
-
-                  <span className="text-[9.5px] font-semibold text-slate-500">
-                    Mode: <strong className="font-bold text-slate-700">{activeTerminal?.fbr_mode || 'MOCK'}</strong>
+              {/* Bottom Quick Reference & Ledger Security Line */}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[10.5px] text-slate-500">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  <span className="text-slate-400 font-bold uppercase tracking-wider text-[9px]">Hotkeys:</span>
+                  <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-slate-700 font-semibold">
+                    <kbd className="font-bold text-slate-900">F2</kbd> Barcode
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-slate-700 font-semibold">
+                    <kbd className="font-bold text-slate-900">F6</kbd> Hold
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-slate-700 font-semibold">
+                    <kbd className="font-bold text-slate-900">F7</kbd> Recall
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-slate-700 font-semibold">
+                    <kbd className="font-bold text-emerald-700">Ctrl+S</kbd> Save Bill
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-slate-700 font-semibold">
+                    <kbd className="font-bold text-teal-700">Ctrl+P</kbd> Print
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-slate-700 font-semibold">
+                    <kbd className="font-bold text-rose-700">Esc</kbd> Reset
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-slate-200/60 pt-1 text-[9.5px] text-slate-500">
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20" />
-                    <span>Saved sales are stored locally in ERP database and can be edited or deleted until submitted to <strong className="font-bold text-slate-700">FBR</strong>.</span>
-                  </span>
-                  <span className="font-medium text-slate-600 hidden md:inline">
-                    FBR POS #{activeTerminal?.fbr_pos_id || '104521'} Certified
-                  </span>
+                <div className="flex items-center gap-1.5 text-slate-500 font-medium">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  <span>FBR Certified • Local Secure Ledger</span>
                 </div>
               </div>
             </div>
 
             {/* Right: Financial Totals Box (4 Cols - Clean White Card) */}
-            <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs lg:col-span-4">
-              <div className="space-y-1 text-xs">
+            <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-2xs lg:col-span-4">
+              <div className="space-y-1.5 text-xs">
                 <div className="flex items-center justify-between text-slate-600">
-                  <span className="font-semibold text-slate-600 text-[11px]">Gross Amount</span>
+                  <span className="font-medium text-slate-600 text-[11px]">Gross Amount</span>
                   <span className="tabular-nums font-bold text-slate-900">
                     {totals.subtotal.toFixed(2)}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between text-slate-600">
-                  <span className="font-semibold text-slate-600 text-[11px]">Discount Amount</span>
+                  <span className="font-medium text-slate-600 text-[11px]">Discount Amount</span>
                   <input
                     type="number"
                     min={0}
                     value={invoiceDiscount === 0 ? '' : invoiceDiscount}
                     placeholder="0.00"
                     onChange={(e) => setInvoiceDiscount(Math.max(0, Number(e.target.value) || 0))}
-                    className="h-6 w-24 rounded-lg border border-slate-300 bg-white px-2 py-0 text-right tabular-nums text-xs font-bold text-slate-900 focus:border-emerald-600 focus:outline-hidden placeholder:text-slate-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none shadow-2xs"
+                    className="h-6.5 w-24 rounded-lg border border-slate-300 bg-white px-2 py-0 text-right tabular-nums text-xs font-bold text-slate-900 focus:border-emerald-600 focus:outline-hidden placeholder:text-slate-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none shadow-2xs"
                   />
                 </div>
 
                 <div className="flex items-center justify-between text-slate-600">
-                  <span className="font-semibold text-slate-600 text-[11px]">Total After Discount</span>
+                  <span className="font-medium text-slate-600 text-[11px]">Total After Discount</span>
                   <span className="tabular-nums font-bold text-slate-900">
                     {totals.totalAfterDiscount.toFixed(2)}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between text-slate-600">
-                  <span className="font-semibold text-slate-600 text-[11px]">Sales Tax Amount</span>
+                  <span className="font-medium text-slate-600 text-[11px]">Sales Tax Amount</span>
                   <span className="tabular-nums font-bold text-amber-700">
                     {totals.taxTotal.toFixed(2)}
                   </span>
                 </div>
 
-                <div className="border-t border-slate-200 pt-1 mt-1">
+                <div className="border-t border-slate-200 pt-1.5 mt-1">
                   <div className="flex items-baseline justify-between">
                     <span className="text-xs font-black text-slate-900 uppercase tracking-wide">Net Total</span>
                     <span className="tabular-nums text-xl font-black text-emerald-950">
