@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { usePosContext } from './PosContext';
 import { FbrCredentialsPanel } from './FbrCredentialsPanel';
+import { FloatingToast } from './FloatingToast';
 import type { Branch, FbrMode, PosTerminal } from '@/lib/types';
 
 type BranchesTab = 'branches' | 'terminals' | 'licensing';
@@ -99,6 +100,7 @@ export function BranchesCountersModal() {
   const [tToken, setTToken] = useState('');
   const [tMode, setTMode] = useState<FbrMode>('MOCK');
   const [saving, setSaving] = useState(false);
+  const [drawerError, setDrawerError] = useState<string | null>(null);
 
   // Delete Branch Confirmation Modal
   const [branchToDelete, setBranchToDelete] = useState<Branch | null>(null);
@@ -180,19 +182,54 @@ export function BranchesCountersModal() {
       showToast('Branch creation is restricted to Super Admin only', 'error');
       return;
     }
-    const nextIdx = branches.length + 1;
-    const nextLetter = String.fromCharCode(65 + branches.length); // C, D, E...
+    const targetComp =
+      companyFilter !== 'ALL'
+        ? companyFilter
+        : companies.length > 0
+        ? companies[0].company_code
+        : 'SEASTONE';
+    const compPrefix = targetComp === 'SEASTONE' ? 'SWT' : targetComp.replace(/[^A-Z0-9]/gi, '').slice(0, 6).toUpperCase() || 'BR';
+    const existingBranchCodes = new Set(branches.map((b) => b.code.trim().toUpperCase()));
+    const existingTerminalCodes = new Set(terminals.map((t) => t.terminal_code.trim().toUpperCase()));
+    const existingPosIds = new Set(terminals.map((t) => t.fbr_pos_id.trim()));
+
+    let idx = branches.length + 1;
+    let candidateCode = '';
+    let candidateTerm = '';
+    while (idx < 999) {
+      const letter = idx <= 26 ? String.fromCharCode(64 + idx) : String(idx);
+      const bTry = `${compPrefix}-${letter}`.toUpperCase();
+      const tTry = `TERM-${compPrefix}-${letter}1`.toUpperCase();
+      if (!existingBranchCodes.has(bTry) && !existingTerminalCodes.has(tTry)) {
+        candidateCode = bTry;
+        candidateTerm = tTry;
+        break;
+      }
+      idx++;
+    }
+    if (!candidateCode) {
+      const stamp = String(Date.now()).slice(-4);
+      candidateCode = `${compPrefix}-${stamp}`;
+      candidateTerm = `TERM-${compPrefix}-${stamp}`;
+    }
+
+    let posNum = 104521 + terminals.length;
+    while (existingPosIds.has(String(posNum))) {
+      posNum++;
+    }
+
     setEditingBranchId(undefined);
     setEditingTerminalId(undefined);
-    setBCompanyCode(companyFilter !== 'ALL' ? companyFilter : (companies.length > 0 ? companies[0].company_code : 'SEASTONE'));
-    setBCode(`SWT-${nextLetter}`);
-    setBName(`Branch ${nextIdx}`);
+    setDrawerError(null);
+    setBCompanyCode(targetComp);
+    setBCode(candidateCode);
+    setBName(`Branch ${idx}`);
     setBAddress('');
     setBPhone('');
-    setTCode(`TERM-${nextLetter}1`);
-    setTPrefix(`SWT-${nextLetter}-POS`);
-    setTPosId(`10452${nextIdx}`);
-    setTToken(`MOCK-TOKEN-BRANCH-${nextLetter}`);
+    setTCode(candidateTerm);
+    setTPrefix(`${candidateCode}-POS`);
+    setTPosId(String(posNum));
+    setTToken(`MOCK-TOKEN-${candidateCode}`);
     setTMode('MOCK');
     setShowDrawer(true);
   };
@@ -206,6 +243,7 @@ export function BranchesCountersModal() {
     const t = terminals.find((term) => term.branch_id === b.id);
     setEditingBranchId(b.id);
     setEditingTerminalId(t?.id);
+    setDrawerError(null);
     setBCompanyCode(b.company_code || 'SEASTONE');
     setBCode(b.code);
     setBName(b.name);
@@ -230,35 +268,43 @@ export function BranchesCountersModal() {
   // Save Branch & Terminal
   const handleSaveBranch = async (e: React.FormEvent) => {
     e.preventDefault();
+    setDrawerError(null);
     if (!bCode.trim() || !bName.trim()) {
-      showToast('Branch code and name are required', 'error');
+      const msg = 'Branch code and name are required';
+      setDrawerError(msg);
+      showToast(msg, 'error');
       return;
     }
 
     // Security check: Only Super Admin can create new branches or cross-company assign
     if (!isSuperAdmin) {
       if (!editingBranchId) {
-        showToast('Only Platform Super Admin is authorized to create new branches', 'error');
+        const msg = 'Only Platform Super Admin is authorized to create new branches';
+        setDrawerError(msg);
+        showToast(msg, 'error');
         return;
       }
       if (bCompanyCode.toUpperCase() !== currentCompanyCode) {
-        showToast('You cannot reassign branch to another company', 'error');
+        const msg = 'You cannot reassign branch to another company';
+        setDrawerError(msg);
+        showToast(msg, 'error');
         return;
       }
     }
 
     setSaving(true);
     try {
+      const cleanCode = bCode.trim().toUpperCase();
       const payload = {
         branchId: editingBranchId,
         company_code: bCompanyCode,
-        code: bCode.trim().toUpperCase(),
+        code: cleanCode,
         name: bName.trim(),
         address: bAddress.trim(),
         phone: bPhone.trim(),
         terminalId: editingTerminalId,
-        terminalCode: tCode.trim().toUpperCase() || 'TERM-1',
-        invoicePrefix: tPrefix.trim().toUpperCase() || `${bCode.trim().toUpperCase()}-POS`,
+        terminalCode: tCode.trim().toUpperCase() || `TERM-${cleanCode}-1`,
+        invoicePrefix: tPrefix.trim().toUpperCase() || `${cleanCode}-POS`,
         fbrPosId: tPosId.trim() || '104521',
         fbrToken: tToken.trim(),
         fbrMode: tMode,
@@ -275,8 +321,9 @@ export function BranchesCountersModal() {
         }),
       });
 
+      const respData = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error('Failed to save branch configuration');
+        throw new Error(respData.error || 'Failed to save branch configuration');
       }
 
       await reloadContext();
@@ -288,8 +335,9 @@ export function BranchesCountersModal() {
       );
       setShowDrawer(false);
     } catch (err) {
-      console.error(err);
-      showToast('Error saving branch and terminal configuration', 'error');
+      const errMsg = err instanceof Error ? err.message : 'Error saving branch and terminal configuration';
+      setDrawerError(errMsg);
+      showToast(errMsg, 'error');
     } finally {
       setSaving(false);
     }
@@ -405,35 +453,6 @@ export function BranchesCountersModal() {
               </button>
             </div>
           </div>
-
-          {/* ========================================================================= */}
-          {/* TOAST NOTIFICATION                                                        */}
-          {/* ========================================================================= */}
-          {toastMessage && (
-            <div
-              className={`flex items-center justify-between px-4 py-2 text-xs font-semibold transition ${
-                toastMessage.type === 'success'
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-rose-600 text-white'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {toastMessage.type === 'success' ? (
-                  <CheckCircle2 className="h-4 w-4" />
-                ) : (
-                  <AlertCircle className="h-4 w-4" />
-                )}
-                <span>{toastMessage.text}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setToastMessage(null)}
-                className="text-white hover:text-slate-200"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
 
           {/* ========================================================================= */}
           {/* TOP EXECUTIVE BRANCH KPI CARDS                                            */}
@@ -1127,6 +1146,13 @@ export function BranchesCountersModal() {
                 </div>
               </div>
 
+              {drawerError && (
+                <div className="flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-800">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                  <span>{drawerError}</span>
+                </div>
+              )}
+
               {/* Action Buttons */}
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
@@ -1251,6 +1277,8 @@ export function BranchesCountersModal() {
           </div>
         </div>
       )}
+      {/* Floating Top-Layer Toast Notification (Always above z-50/z-60/z-70 popups) */}
+      <FloatingToast toast={toastMessage} onClose={() => setToastMessage(null)} />
     </>
   );
 }

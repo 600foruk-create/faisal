@@ -33,6 +33,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePosContext } from './PosContext';
+import { FloatingToast } from './FloatingToast';
 import type { Customer } from '@/lib/types';
 
 // Helper to get consistent avatar background color by name
@@ -604,33 +605,6 @@ export function CustomerModal() {
           </div>
         </div>
 
-        {/* 4. TOAST NOTIFICATION BANNER IF ACTIVE */}
-        {toastMessage && (
-          <div
-            className={`flex shrink-0 items-center justify-between px-4 py-1.5 text-xs font-semibold transition ${
-              toastMessage.type === 'success'
-                ? 'bg-emerald-50 text-emerald-800 border-b border-emerald-200'
-                : 'bg-rose-50 text-rose-800 border-b border-rose-200'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {toastMessage.type === 'success' ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              ) : (
-                <X className="h-4 w-4 text-rose-600 shrink-0" />
-              )}
-              <span>{toastMessage.text}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setToastMessage(null)}
-              className="text-slate-400 hover:text-slate-600 text-xs font-bold"
-            >
-              ✕
-            </button>
-          </div>
-        )}
-
         {/* 5. CUSTOMER DIRECTORY DATA TABLE */}
         <div className="flex-1 overflow-auto bg-white">
           <table className="w-full border-collapse text-left text-xs font-sans">
@@ -1088,6 +1062,7 @@ export function CustomerModal() {
           </div>
         )}
       </div>
+      <FloatingToast toast={toastMessage} onClose={() => setToastMessage(null)} />
     </div>
   );
 }

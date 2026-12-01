@@ -2577,7 +2577,56 @@ function mysql_save_branch_and_terminal(PDO $pdo, array $input): array
 {
     ensure_branches_company_column($pdo);
     $now = date('Y-m-d H:i:s');
-    $name = trim((string)$input['name']);
+    $branchId = !empty($input['branchId']) ? (int)$input['branchId'] : null;
+    $terminalId = !empty($input['terminalId']) ? (int)$input['terminalId'] : null;
+
+    $reqRole = strtoupper(trim((string)($input['requestingRole'] ?? '')));
+    $reqUser = strtolower(trim((string)($input['requestingUser'] ?? '')));
+    if (!$branchId && $reqRole !== '' && $reqRole !== 'SUPER_ADMIN' && $reqUser !== 'faisal' && $reqUser !== 'admin') {
+        throw new RuntimeException('Unauthorized: Only Platform Super Admin (Faisal) is authorized to provision new branches.');
+    }
+
+    $branchCode = strtoupper(trim((string)($input['code'] ?? '')));
+    $name = trim((string)($input['name'] ?? ''));
+    if ($branchCode === '' || $name === '') {
+        throw new RuntimeException('Branch code and outlet short name are required.');
+    }
+
+    $terminalCode = strtoupper(trim((string)($input['terminalCode'] ?? '')));
+    if ($terminalCode === '') {
+        $terminalCode = "TERM-{$branchCode}";
+    }
+    $invoicePrefix = strtoupper(trim((string)($input['invoicePrefix'] ?? '')));
+    if ($invoicePrefix === '') {
+        $invoicePrefix = "{$branchCode}-POS";
+    }
+    $fbrPosId = trim((string)($input['fbrPosId'] ?? ''));
+    if ($fbrPosId === '') {
+        $fbrPosId = '104521';
+    }
+
+    if ($branchId) {
+        $dupB = $pdo->prepare('SELECT id FROM branches WHERE UPPER(code) = ? AND id != ?');
+        $dupB->execute([$branchCode, $branchId]);
+    } else {
+        $dupB = $pdo->prepare('SELECT id FROM branches WHERE UPPER(code) = ?');
+        $dupB->execute([$branchCode]);
+    }
+    if ($dupB->fetchColumn()) {
+        throw new RuntimeException("Branch code \"{$branchCode}\" already exists. Please use a unique branch code.");
+    }
+
+    if ($terminalId) {
+        $dupT = $pdo->prepare('SELECT id FROM pos_terminals WHERE UPPER(terminal_code) = ? AND id != ?');
+        $dupT->execute([$terminalCode, $terminalId]);
+    } else {
+        $dupT = $pdo->prepare('SELECT id FROM pos_terminals WHERE UPPER(terminal_code) = ?');
+        $dupT->execute([$terminalCode]);
+    }
+    if ($dupT->fetchColumn()) {
+        throw new RuntimeException("Counter code \"{$terminalCode}\" already exists. Please enter a unique Counter Code.");
+    }
+
     $companyCode = !empty($input['company_code']) ? trim((string)$input['company_code']) : 'SEASTONE';
     
     // Lookup company name for display_name
@@ -2595,12 +2644,11 @@ function mysql_save_branch_and_terminal(PDO $pdo, array $input): array
 
     $pdo->beginTransaction();
     try {
-        $branchId = !empty($input['branchId']) ? (int)$input['branchId'] : null;
         if ($branchId) {
             $pdo->prepare(
                 'UPDATE branches SET code = ?, name = ?, display_name = ?, address = ?, phone = ?, company_code = ? WHERE id = ?'
             )->execute([
-                trim((string)$input['code']),
+                $branchCode,
                 $name,
                 $displayName,
                 trim((string)($input['address'] ?? '')),
@@ -2609,17 +2657,11 @@ function mysql_save_branch_and_terminal(PDO $pdo, array $input): array
                 $branchId,
             ]);
         } else {
-            $reqRole = strtoupper(trim((string)($input['requestingRole'] ?? '')));
-            $reqUser = strtolower(trim((string)($input['requestingUser'] ?? '')));
-            if ($reqRole !== '' && $reqRole !== 'SUPER_ADMIN' && $reqUser !== 'faisal') {
-                throw new RuntimeException('Unauthorized: Only Platform Super Admin (Faisal) is authorized to provision new branches.');
-            }
-
             $pdo->prepare(
                 'INSERT INTO branches (code, name, display_name, address, phone, company_code, is_active, created_at)
                  VALUES (?, ?, ?, ?, ?, ?, 1, ?)'
             )->execute([
-                trim((string)$input['code']),
+                $branchCode,
                 $name,
                 $displayName,
                 trim((string)($input['address'] ?? '')),
@@ -2644,34 +2686,28 @@ function mysql_save_branch_and_terminal(PDO $pdo, array $input): array
             }
         }
 
-        if (!empty($input['terminalId'])) {
+        if ($terminalId) {
             $pdo->prepare(
                 'UPDATE pos_terminals
                  SET terminal_code = ?, invoice_prefix = ?, fbr_pos_id = ?, fbr_token = ?, fbr_mode = ?
                  WHERE id = ?'
             )->execute([
-                trim((string)$input['terminalCode']),
-                trim((string)$input['invoicePrefix']),
-                trim((string)$input['fbrPosId']),
+                $terminalCode,
+                $invoicePrefix,
+                $fbrPosId,
                 trim((string)($input['fbrToken'] ?? '')),
                 (string)($input['fbrMode'] ?? 'MOCK'),
-                (int)$input['terminalId'],
+                $terminalId,
             ]);
         } else {
-            $reqRole = strtoupper(trim((string)($input['requestingRole'] ?? '')));
-            $reqUser = strtolower(trim((string)($input['requestingUser'] ?? '')));
-            if ($reqRole !== '' && $reqRole !== 'SUPER_ADMIN' && $reqUser !== 'faisal') {
-                throw new RuntimeException('Unauthorized: Only Platform Super Admin (Faisal) is authorized to provision new branches.');
-            }
-
             $pdo->prepare(
                 'INSERT INTO pos_terminals (branch_id, terminal_code, invoice_prefix, next_sequence, fbr_pos_id, fbr_token, fbr_mode, is_active)
                  VALUES (?, ?, ?, 1, ?, ?, ?, 1)'
             )->execute([
                 $branchId,
-                trim((string)$input['terminalCode']),
-                trim((string)$input['invoicePrefix']),
-                trim((string)$input['fbrPosId']),
+                $terminalCode,
+                $invoicePrefix,
+                $fbrPosId,
                 trim((string)($input['fbrToken'] ?? '')),
                 (string)($input['fbrMode'] ?? 'MOCK'),
             ]);

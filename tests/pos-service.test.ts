@@ -741,5 +741,66 @@ describe('Multi-Branch POS & FBR Integration Service', () => {
       /Unauthorized/
     );
   });
+
+  it('rejects duplicate branch code and duplicate counter code with clear errors when creating branch', () => {
+    const db = createInMemoryDb(true);
+    const { branches, terminals } = getBranchesWithTerminals(db);
+    const existingBranch = branches[0];
+    const existingTerm = terminals[0];
+
+    assert.throws(
+      () =>
+        saveBranchAndTerminal(db, {
+          code: existingBranch.code,
+          name: 'Dup Code Branch',
+          address: '',
+          phone: '',
+          company_code: 'SEASTONE',
+          terminalCode: 'NEW-UNIQ-TERM',
+          invoicePrefix: 'NEW-POS',
+          fbrPosId: '555666',
+          fbrToken: '',
+          fbrMode: 'MOCK',
+          requestingRole: 'SUPER_ADMIN',
+          requestingUser: 'admin',
+        }),
+      /already exists/
+    );
+
+    assert.throws(
+      () =>
+        saveBranchAndTerminal(db, {
+          code: 'NEW-UNIQ-BR',
+          name: 'Dup Term Branch',
+          address: '',
+          phone: '',
+          company_code: 'SEASTONE',
+          terminalCode: existingTerm.terminal_code,
+          invoicePrefix: 'NEW-POS',
+          fbrPosId: '555667',
+          fbrToken: '',
+          fbrMode: 'MOCK',
+          requestingRole: 'SUPER_ADMIN',
+          requestingUser: 'admin',
+        }),
+      /already exists/
+    );
+
+    const ok = saveBranchAndTerminal(db, {
+      code: 'NEW-UNIQ-BR',
+      name: 'Unique Branch',
+      address: 'Timergara',
+      phone: '03001234567',
+      company_code: 'SEASTONE',
+      terminalCode: 'TERM-NEW-1',
+      invoicePrefix: 'NEW-POS',
+      fbrPosId: '555668',
+      fbrToken: '',
+      fbrMode: 'MOCK',
+      requestingRole: 'SUPER_ADMIN',
+      requestingUser: 'admin',
+    });
+    assert.ok(ok.branches.some((b) => b.code === 'NEW-UNIQ-BR'));
+  });
 });
 

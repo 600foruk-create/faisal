@@ -2515,9 +2515,34 @@ export function saveBranchAndTerminal(
 ) {
   const reqRole = (input.requestingRole || '').toUpperCase();
   const reqUser = (input.requestingUser || '').toLowerCase();
-  if (!input.branchId && reqRole && reqRole !== 'SUPER_ADMIN' && reqUser !== 'faisal') {
+  if (!input.branchId && reqRole && reqRole !== 'SUPER_ADMIN' && reqUser !== 'faisal' && reqUser !== 'admin') {
     throw new Error('Unauthorized: Only Platform Super Admin (Faisal) is authorized to provision new branches.');
   }
+
+  const branchCode = input.code.trim().toUpperCase();
+  const branchName = input.name.trim();
+  const terminalCode = (input.terminalCode || '').trim().toUpperCase() || `TERM-${branchCode}`;
+  const invoicePrefix = (input.invoicePrefix || '').trim().toUpperCase() || `${branchCode}-POS`;
+  const fbrPosId = (input.fbrPosId || '').trim() || '104521';
+
+  if (!branchCode || !branchName) {
+    throw new Error('Branch code and outlet short name are required.');
+  }
+
+  const dupBranch = input.branchId
+    ? (db.prepare('SELECT id FROM branches WHERE UPPER(code) = ? AND id != ?').get(branchCode, input.branchId) as { id: number } | undefined)
+    : (db.prepare('SELECT id FROM branches WHERE UPPER(code) = ?').get(branchCode) as { id: number } | undefined);
+  if (dupBranch) {
+    throw new Error(`Branch code "${branchCode}" already exists. Please use a unique branch code.`);
+  }
+
+  const dupTerm = input.terminalId
+    ? (db.prepare('SELECT id FROM pos_terminals WHERE UPPER(terminal_code) = ? AND id != ?').get(terminalCode, input.terminalId) as { id: number } | undefined)
+    : (db.prepare('SELECT id FROM pos_terminals WHERE UPPER(terminal_code) = ?').get(terminalCode) as { id: number } | undefined);
+  if (dupTerm) {
+    throw new Error(`Counter code "${terminalCode}" already exists. Please enter a unique Counter Code.`);
+  }
+
   const now = getLocalIsoDateTime();
   const companyCode = input.company_code ? input.company_code.trim() : 'SEASTONE';
   let compName = 'SEASTONE RETAIL OUTLET';
@@ -2527,27 +2552,27 @@ export function saveBranchAndTerminal(
       compName = String(fetched.business_name).toUpperCase();
     }
   } catch {}
-  const displayName = `${compName} ( ${input.name.trim().toUpperCase()} )`;
+  const displayName = `${compName} ( ${branchName.toUpperCase()} )`;
 
   return withTransaction(db, () => {
     let branchId = input.branchId;
     if (branchId) {
       db.prepare(
         `UPDATE branches SET code = ?, name = ?, display_name = ?, address = ?, phone = ?, company_code = ? WHERE id = ?`
-      ).run(input.code.trim(), input.name.trim(), displayName, input.address.trim(), input.phone.trim(), companyCode, branchId);
+      ).run(branchCode, branchName, displayName, input.address.trim(), input.phone.trim(), companyCode, branchId);
     } else {
       const bRes = db
         .prepare(
           `INSERT INTO branches (code, name, display_name, address, phone, company_code, is_active, created_at)
            VALUES (?, ?, ?, ?, ?, ?, 1, ?)`
         )
-        .run(input.code.trim(), input.name.trim(), displayName, input.address.trim(), input.phone.trim(), companyCode, now);
+        .run(branchCode, branchName, displayName, input.address.trim(), input.phone.trim(), companyCode, now);
       branchId = Number(bRes.lastInsertRowid);
 
       db.prepare(
         `INSERT INTO customers (branch_id, name, phone, cnic, ntn, is_walk_in, created_at)
          VALUES (?, ?, '', '', '', 1, ?)`
-      ).run(branchId, `Walk-in (Cash) Customer ( ${input.name.trim()} )`, now);
+      ).run(branchId, `Walk-in (Cash) Customer ( ${branchName} )`, now);
 
       const products = db.prepare('SELECT id FROM products').all() as Array<{ id: number }>;
       const invStmt = db.prepare(
@@ -2564,9 +2589,9 @@ export function saveBranchAndTerminal(
          SET terminal_code = ?, invoice_prefix = ?, fbr_pos_id = ?, fbr_token = ?, fbr_mode = ?
          WHERE id = ?`
       ).run(
-        input.terminalCode.trim(),
-        input.invoicePrefix.trim(),
-        input.fbrPosId.trim(),
+        terminalCode,
+        invoicePrefix,
+        fbrPosId,
         input.fbrToken.trim(),
         input.fbrMode,
         input.terminalId
@@ -2577,9 +2602,9 @@ export function saveBranchAndTerminal(
          VALUES (?, ?, ?, 1, ?, ?, ?, 1)`
       ).run(
         branchId,
-        input.terminalCode.trim(),
-        input.invoicePrefix.trim(),
-        input.fbrPosId.trim(),
+        terminalCode,
+        invoicePrefix,
+        fbrPosId,
         input.fbrToken.trim(),
         input.fbrMode
       );

@@ -32,6 +32,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePosContext } from './PosContext';
+import { FloatingToast } from './FloatingToast';
 import type { Branch, UserRole, UserSummary } from '@/lib/types';
 
 type UserTab = 'directory' | 'hierarchy' | 'session';
@@ -486,33 +487,6 @@ export function UserLoginsModal() {
             </button>
           </div>
         </div>
-
-        {/* Floating Toast Notification */}
-        {toastMessage && (
-          <div
-            className={`mx-4 mt-2 flex items-center justify-between rounded-xl px-4 py-2.5 text-xs font-semibold shadow-md transition-all ${
-              toastMessage.type === 'success'
-                ? 'border border-emerald-300 bg-emerald-50 text-emerald-900'
-                : 'border border-rose-300 bg-rose-50 text-rose-900'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {toastMessage.type === 'success' ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              ) : (
-                <AlertCircle className="h-4 w-4 text-rose-600" />
-              )}
-              <span>{toastMessage.text}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setToastMessage(null)}
-              className="cursor-pointer text-slate-400 hover:text-slate-600"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
 
         {/* Main Content Body */}
         {!isMinimized && (
@@ -1591,6 +1565,7 @@ export function UserLoginsModal() {
           </div>
         </div>
       )}
+      <FloatingToast toast={toastMessage} onClose={() => setToastMessage(null)} />
     </div>
   );
 }

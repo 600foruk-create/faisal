@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePosContext } from './PosContext';
+import { FloatingToast } from './FloatingToast';
 import type { CompanyTenant } from '@/lib/types';
 
 type CompanyTab = 'profile' | 'companies';
@@ -329,8 +330,9 @@ export function CompanyProfileModal() {
         }),
       });
 
+      const respData = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error('Failed to save company');
+        throw new Error(respData.error || 'Failed to save company');
       }
 
       await reloadContext();
@@ -342,8 +344,8 @@ export function CompanyProfileModal() {
       );
       setShowCompanyDrawer(false);
     } catch (err) {
-      console.error(err);
-      showToast('Error saving company entity', 'error');
+      const msg = err instanceof Error ? err.message : 'Error saving company entity';
+      showToast(msg, 'error');
     } finally {
       setSavingCompanyDrawer(false);
     }
@@ -517,35 +519,6 @@ export function CompanyProfileModal() {
               </button>
             </div>
           </div>
-
-          {/* ========================================================================= */}
-          {/* TOAST NOTIFICATION                                                        */}
-          {/* ========================================================================= */}
-          {toastMessage && (
-            <div
-              className={`flex items-center justify-between px-4 py-2 text-xs font-semibold transition ${
-                toastMessage.type === 'success'
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-rose-600 text-white'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {toastMessage.type === 'success' ? (
-                  <CheckCircle2 className="h-4 w-4" />
-                ) : (
-                  <AlertCircle className="h-4 w-4" />
-                )}
-                <span>{toastMessage.text}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setToastMessage(null)}
-                className="text-white hover:text-slate-200"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
 
           {/* ========================================================================= */}
           {/* CLEAN & SIMPLE SUMMARY RIBBON (3 PRACTICAL CARDS)                         */}
@@ -1437,6 +1410,7 @@ export function CompanyProfileModal() {
           </div>
         </div>
       )}
+      <FloatingToast toast={toastMessage} onClose={() => setToastMessage(null)} />
     </>
   );
 }

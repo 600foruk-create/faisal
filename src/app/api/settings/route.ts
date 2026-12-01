@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
       if (!body.data.branchId) {
         const reqRole = (body.data.requestingRole || '').toUpperCase();
         const reqUser = (body.data.requestingUser || '').toLowerCase();
-        if (reqRole && reqRole !== 'SUPER_ADMIN' && reqUser !== 'faisal') {
+        if (reqRole && reqRole !== 'SUPER_ADMIN' && reqUser !== 'faisal' && reqUser !== 'admin') {
           return jsonError(new Error('Unauthorized: Only Platform Super Admin (Faisal) is authorized to provision new branches'), 403);
         }
       }

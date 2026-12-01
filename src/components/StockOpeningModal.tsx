@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePosContext } from './PosContext';
+import { FloatingToast } from './FloatingToast';
 import type { ProductWithStock } from '@/lib/types';
 
 interface StockRowState {
@@ -513,24 +514,6 @@ export function StockOpeningModal() {
           </div>
         </div>
 
-        {/* TOAST MESSAGE ALERT */}
-        {toastMessage && (
-          <div
-            className={`absolute top-13 right-4 z-50 flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold shadow-xl border animate-fade-in ${
-              toastMessage.type === 'success'
-                ? 'bg-emerald-600 text-white border-emerald-700 shadow-emerald-950/20'
-                : 'bg-rose-600 text-white border-rose-700 shadow-rose-950/20'
-            }`}
-          >
-            {toastMessage.type === 'success' ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-            ) : (
-              <AlertCircle className="h-4 w-4 shrink-0" />
-            )}
-            <span>{toastMessage.text}</span>
-          </div>
-        )}
-
         {/* ========================================================= */}
         {/* 2. SLIM & CLEAN CONTROL TOOLBAR (No Bulky Boxes)          */}
         {/* ========================================================= */}
@@ -1013,6 +996,7 @@ export function StockOpeningModal() {
         </div>
       )}
       </div>
+      <FloatingToast toast={toastMessage} onClose={() => setToastMessage(null)} />
     </div>
   );
 }
