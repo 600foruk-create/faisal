@@ -38,7 +38,7 @@ import { FbrCredentialsPanel } from './FbrCredentialsPanel';
 import { FloatingToast } from './FloatingToast';
 import type { Branch, FbrMode, PosTerminal } from '@/lib/types';
 
-type BranchesTab = 'branches' | 'terminals' | 'licensing';
+type BranchesTab = 'branches' | 'terminals';
 
 export function BranchesCountersModal() {
   const {
@@ -562,19 +562,6 @@ export function BranchesCountersModal() {
                   {filteredTerminals.length}
                 </span>
               </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('licensing')}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
-                  activeTab === 'licensing'
-                    ? 'bg-white text-slate-900 shadow-2xs ring-1 border border-slate-200'
-                    : 'hover:bg-white/60 hover:text-slate-800'
-                }`}
-              >
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                <span>Licensing &amp; Security Policy</span>
-              </button>
             </div>
 
             {/* Right Side: Company Filter, Search & Super Admin Provision Button */}
@@ -842,59 +829,6 @@ export function BranchesCountersModal() {
                       }))}
                     </tbody>
                   </table>
-                </div>
-              </div>
-            )}
-
-            {/* ----------------------------------------------------------------------- */}
-            {/* TAB 3: LICENSING & SECURITY POLICY                                      */}
-            {/* ----------------------------------------------------------------------- */}
-            {activeTab === 'licensing' && (
-              <div className="space-y-4 max-w-3xl mx-auto">
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">
-                        Multi-Branch Provisioning Policy
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        Commercial software license distribution rules and security enforcement.
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-                      <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                      <span>Security Enforced</span>
-                    </span>
-                  </div>
-
-                  <div className="space-y-3 text-xs text-slate-700">
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      <h4 className="font-bold text-slate-900 mb-1">
-                        1. Why is Branch Creation Locked to Super Admin?
-                      </h4>
-                      <p className="text-slate-600 leading-relaxed">
-                        In commercial ERP POS deployments, each retail branch operates with its own hardware counter license and official FBR POS ID. To prevent unauthorized branch replication, only the Platform Super Admin (Software Owner) possesses the cryptographic and administrative credentials to provision new branches.
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      <h4 className="font-bold text-slate-900 mb-1">
-                        2. What Can Company Admins Manage?
-                      </h4>
-                      <p className="text-slate-600 leading-relaxed">
-                        Company Admins have complete control over day-to-day retail operations inside their provisioned branches: managing cashiers and POS users, assigning inventory, setting wholesale &amp; retail prices, viewing tax returns, and conducting day closing audits.
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      <h4 className="font-bold text-slate-900 mb-1">
-                        3. How to Request an Additional Branch License?
-                      </h4>
-                      <p className="text-slate-600 leading-relaxed">
-                        To add a new branch outlet or counter, contact your Softifyx Software Provider. The Super Admin will provision the new branch code, assign the certified FBR POS ID, and activate it instantly across your system.
-                      </p>
-                    </div>
-                  </div>
                 </div>
               </div>
             )}

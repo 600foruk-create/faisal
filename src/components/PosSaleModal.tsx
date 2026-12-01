@@ -1457,25 +1457,25 @@ export function PosSaleModal() {
                     </span>
                   </button>
 
-                  {/* Button 3: FBR Fiscalize */}
+                  {/* Button 3: Split / Payment Checkout */}
                   <button
                     type="button"
                     disabled={submitting}
                     onClick={() => setShowPaymentModal(true)}
                     className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 transition hover:border-teal-400 hover:bg-teal-50/60 active:scale-95 shadow-2xs group"
-                    title="Open checkout & fiscalize with FBR"
+                    title="Open split cash/card/bank payment checkout"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-white shadow-2xs group-hover:scale-105 transition">
                         <ShieldCheck className="h-4 w-4" />
                       </div>
                       <div className="text-left truncate">
-                        <span className="block text-xs font-bold text-slate-900 leading-tight">Post to FBR</span>
-                        <span className="text-[10px] text-slate-500 font-medium">Fiscalize</span>
+                        <span className="block text-xs font-bold text-slate-900 leading-tight">Split / Payment</span>
+                        <span className="text-[10px] text-slate-500 font-medium">Cash / Card</span>
                       </div>
                     </div>
                     <span className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[9.5px] font-bold text-slate-700 shadow-2xs">
-                      FBR
+                      Pay
                     </span>
                   </button>
 

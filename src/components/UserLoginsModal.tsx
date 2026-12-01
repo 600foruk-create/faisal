@@ -54,7 +54,6 @@ export function UserLoginsModal() {
   // Window Controls
   const [isMaximized, setIsMaximized] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
-  const [activeTab, setActiveTab] = useState<UserTab>('directory');
   const [searchQuery, setSearchQuery] = useState('');
   const [companyFilter, setCompanyFilter] = useState<string>('ALL');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
@@ -580,53 +579,17 @@ export function UserLoginsModal() {
               </div>
             </div>
 
-            {/* Navigation Tabs Header */}
-            <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 pt-2">
-              <div className="flex space-x-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('directory')}
-                  className={`flex cursor-pointer items-center gap-2 border-b-2 px-3 py-2 text-xs font-bold transition ${
-                    activeTab === 'directory'
-                      ? 'border-emerald-600 text-emerald-700'
-                      : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
-                  }`}
-                >
-                  <Users className="h-3.5 w-3.5" />
-                  <span>Staff Accounts Directory</span>
-                  <span className="rounded-full bg-slate-100 px-1.5 py-0.2 text-[10px] font-bold tabular-nums text-slate-700">
-                    {filteredUsers.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('hierarchy')}
-                  className={`flex cursor-pointer items-center gap-2 border-b-2 px-3 py-2 text-xs font-bold transition ${
-                    activeTab === 'hierarchy'
-                      ? 'border-emerald-600 text-emerald-700'
-                      : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
-                  }`}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>Role Access &amp; Responsibilities</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('session')}
-                  className={`flex cursor-pointer items-center gap-2 border-b-2 px-3 py-2 text-xs font-bold transition ${
-                    activeTab === 'session'
-                      ? 'border-emerald-600 text-emerald-700'
-                      : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
-                  }`}
-                >
-                  <KeyRound className="h-3.5 w-3.5" />
-                  <span>Active Session &amp; Quick Switch</span>
-                </button>
+            {/* Directory Toolbar Header */}
+            <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                <Users className="h-4 w-4 text-emerald-600" />
+                <span>Staff Accounts Directory</span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold tabular-nums text-slate-700">
+                  {filteredUsers.length} Accounts
+                </span>
               </div>
 
-              <div className="flex items-center gap-2 pb-2">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => void reloadContext()}
@@ -648,9 +611,8 @@ export function UserLoginsModal() {
               </div>
             </div>
 
-            {/* TAB 1: USERS DIRECTORY & LEDGER */}
-            {activeTab === 'directory' && (
-              <div className="flex flex-1 flex-col overflow-hidden p-4">
+            {/* USERS DIRECTORY & LEDGER */}
+            <div className="flex flex-1 flex-col overflow-hidden p-4">
                 {/* Search & Filters Bar */}
                 <div className="mb-3 grid grid-cols-1 gap-2.5 sm:grid-cols-12">
                   <div className={`relative ${isSuperAdmin && companies.length > 0 ? 'sm:col-span-3' : 'sm:col-span-5'}`}>
@@ -884,9 +846,10 @@ export function UserLoginsModal() {
                                     type="button"
                                     onClick={() => handleOpenEditUser(u, true)}
                                     title="Reset Password / Security PIN"
-                                    className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 shadow-2xs hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 transition"
+                                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-amber-200 bg-amber-50/70 px-2 py-1 text-[11px] font-bold text-amber-800 shadow-2xs hover:border-amber-300 hover:bg-amber-100 transition"
                                   >
-                                    PIN
+                                    <KeyRound className="h-3 w-3" />
+                                    <span>Password</span>
                                   </button>
                                   <button
                                     type="button"
@@ -938,302 +901,6 @@ export function UserLoginsModal() {
                   </span>
                 </div>
               </div>
-            )}
-
-            {/* TAB 2: ROLE ACCESS & RESPONSIBILITIES HIERARCHY */}
-            {activeTab === 'hierarchy' && (
-              <div className="flex-1 overflow-auto p-4 sm:p-6">
-                <div className="mx-auto max-w-5xl space-y-6">
-                  {/* Executive Notice */}
-                  <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-blue-50/70 p-4">
-                    <div className="flex items-start gap-3">
-                      <div className="rounded-xl bg-blue-600 p-2 text-white shadow-xs">
-                        <ShieldCheck className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <h3 className="text-sm font-bold text-blue-900">
-                          Multi-Tenant Enterprise Security &amp; Access Hierarchy
-                        </h3>
-                        <p className="mt-0.5 text-xs text-blue-800 leading-relaxed">
-                          Antigravity ERP POS enforces strict multi-tenant separation. Each client company operates in complete data isolation. Staff logins are assigned specific roles that strictly govern access to physical branch counters, catalog pricing, and financial ledgers.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 3 Role Cards */}
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                    {/* Super Admin */}
-                    <div className="rounded-2xl border border-purple-200 bg-white p-5 shadow-xs">
-                      <div className="flex items-center justify-between border-b border-purple-100 pb-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="rounded-xl bg-purple-100 p-2 text-purple-700">
-                            <Shield className="h-5 w-5" />
-                          </div>
-                          <div>
-                            <h4 className="text-sm font-extrabold text-purple-900">Super Admin</h4>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600">
-                              Software Owner (Faisal)
-                            </span>
-                          </div>
-                        </div>
-                        <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[10px] font-extrabold text-purple-800">
-                          Platform Root
-                        </span>
-                      </div>
-                      <ul className="mt-3 space-y-2 text-xs text-slate-600">
-                        <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-purple-600" />
-                          <span>Exclusive authority to create and provision new client companies / tenants</span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-purple-600" />
-                          <span>Exclusive right to add and license physical branches and FBR POS counters</span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-purple-600" />
-                          <span>Global system backup utility and transaction ledger clear safety rights</span>
-                        </li>
-                      </ul>
-                    </div>
-
-                    {/* Company Admin */}
-                    <div className="rounded-2xl border border-blue-200 bg-white p-5 shadow-xs">
-                      <div className="flex items-center justify-between border-b border-blue-100 pb-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="rounded-xl bg-blue-100 p-2 text-blue-700">
-                            <UserCheck className="h-5 w-5" />
-                          </div>
-                          <div>
-                            <h4 className="text-sm font-extrabold text-blue-900">Company Admin</h4>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">
-                              Client Managing Director
-                            </span>
-                          </div>
-                        </div>
-                        <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-extrabold text-blue-800">
-                          Tenant Executive
-                        </span>
-                      </div>
-                      <ul className="mt-3 space-y-2 text-xs text-slate-600">
-                        <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-blue-600" />
-                          <span>Manages master catalog items, price levels, and sales tax classifications</span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-blue-600" />
-                          <span>Creates and manages POS cashier accounts and store supervisor logins</span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-blue-600" />
-                          <span>Full visibility across all branch sales registers, GST tax audits, and closing reports</span>
-                        </li>
-                      </ul>
-                    </div>
-
-                    {/* POS Cashier */}
-                    <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs">
-                      <div className="flex items-center justify-between border-b border-emerald-100 pb-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="rounded-xl bg-emerald-100 p-2 text-emerald-700">
-                            <Store className="h-5 w-5" />
-                          </div>
-                          <div>
-                            <h4 className="text-sm font-extrabold text-emerald-900">POS Cashier</h4>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">
-                              Counter Billing Staff
-                            </span>
-                          </div>
-                        </div>
-                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
-                          Front Desk Operator
-                        </span>
-                      </div>
-                      <ul className="mt-3 space-y-2 text-xs text-slate-600">
-                        <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
-                          <span>Express barcode scanning, search and checkout on assigned POS terminal</span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
-                          <span>Generates thermal sales receipts with QR codes and FBR verification</span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
-                          <span>Submits shift cash drawer count at day closing (locked to assigned branch)</span>
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-
-                  {/* Capabilities Comparison Matrix Table */}
-                  <div className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
-                    <div className="border-b border-slate-200 bg-slate-50 px-4 py-3">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                        Role Capabilities Comparison Matrix
-                      </h4>
-                    </div>
-                    <table className="w-full border-collapse text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-200 bg-slate-100 font-bold text-slate-700">
-                          <th className="px-4 py-2.5">System Capability / Operational Action</th>
-                          <th className="px-3 py-2.5 text-center">Super Admin</th>
-                          <th className="px-3 py-2.5 text-center">Company Admin</th>
-                          <th className="px-3 py-2.5 text-center">POS Cashier</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        <tr>
-                          <td className="px-4 py-2.5 font-semibold text-slate-900">
-                            Create New Branches &amp; FBR POS Terminals
-                          </td>
-                          <td className="px-3 py-2.5 text-center font-bold text-purple-700">Yes (Exclusive)</td>
-                          <td className="px-3 py-2.5 text-center font-semibold text-rose-500">Restricted</td>
-                          <td className="px-3 py-2.5 text-center font-semibold text-rose-500">Restricted</td>
-                        </tr>
-                        <tr>
-                          <td className="px-4 py-2.5 font-semibold text-slate-900">
-                            Create &amp; Manage Staff Cashier Logins
-                          </td>
-                          <td className="px-3 py-2.5 text-center font-bold text-emerald-600">Yes</td>
-                          <td className="px-3 py-2.5 text-center font-bold text-emerald-600">Yes</td>
-                          <td className="px-3 py-2.5 text-center font-semibold text-rose-500">Restricted</td>
-                        </tr>
-                        <tr>
-                          <td className="px-4 py-2.5 font-semibold text-slate-900">
-                            Catalog Items, Prices &amp; Sales Tax Rates
-                          </td>
-                          <td className="px-3 py-2.5 text-center font-bold text-emerald-600">Yes</td>
-                          <td className="px-3 py-2.5 text-center font-bold text-emerald-600">Yes</td>
-                          <td className="px-3 py-2.5 text-center font-semibold text-slate-400">Read in POS</td>
-                        </tr>
-                        <tr>
-                          <td className="px-4 py-2.5 font-semibold text-slate-900">
-                            Perform Live POS Checkout &amp; Print Invoices
-                          </td>
-                          <td className="px-3 py-2.5 text-center font-bold text-emerald-600">Yes</td>
-                          <td className="px-3 py-2.5 text-center font-bold text-emerald-600">Yes</td>
-                          <td className="px-3 py-2.5 text-center font-bold text-emerald-600">Yes</td>
-                        </tr>
-                        <tr>
-                          <td className="px-4 py-2.5 font-semibold text-slate-900">
-                            Day Closing &amp; Cash Drawer Reconciliation
-                          </td>
-                          <td className="px-3 py-2.5 text-center font-bold text-emerald-600">Audit All</td>
-                          <td className="px-3 py-2.5 text-center font-bold text-emerald-600">Audit All</td>
-                          <td className="px-3 py-2.5 text-center font-bold text-emerald-600">Shift Count</td>
-                        </tr>
-                        <tr>
-                          <td className="px-4 py-2.5 font-semibold text-slate-900">
-                            GST Tax Summary &amp; FBR Sync Logs
-                          </td>
-                          <td className="px-3 py-2.5 text-center font-bold text-emerald-600">Full Audit</td>
-                          <td className="px-3 py-2.5 text-center font-bold text-emerald-600">Full Audit</td>
-                          <td className="px-3 py-2.5 text-center font-semibold text-rose-500">Restricted</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 3: ACTIVE SESSION & FAST SWITCHER */}
-            {activeTab === 'session' && (
-              <div className="flex-1 overflow-auto p-4 sm:p-6">
-                <div className="mx-auto max-w-4xl space-y-6">
-                  {/* Current Active Session Card */}
-                  <div className="rounded-2xl border border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 p-5 shadow-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div className="flex items-center gap-3.5">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-md">
-                          <User className="h-6 w-6" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                              Active Staff Session
-                            </span>
-                            <span className="relative flex h-2 w-2">
-                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-                              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
-                            </span>
-                          </div>
-                          <h3 className="text-base font-extrabold text-slate-900">
-                            {activeUser?.full_name ?? 'Default Administrator'}
-                          </h3>
-                          <p className="text-xs text-slate-600">
-                            Username: <strong className="font-semibold text-slate-800">{activeUser?.username ?? 'admin'}</strong>
-                            {' | '}
-                            Assigned Branch:{' '}
-                            <strong className="font-semibold text-slate-800">
-                              {activeUser?.branch_name ?? 'All Outlets (Headquarters)'}
-                            </strong>
-                          </p>
-                        </div>
-                      </div>
-
-                      <div>{activeUser && renderRoleBadge(activeUser.role)}</div>
-                    </div>
-                  </div>
-
-                  {/* Fast Switch User Cards */}
-                  <div>
-                    <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-700">
-                      Switch Active Session (1-Click Switch For Multi-Tenant Verification)
-                    </h4>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                      {scopedUsers.map((u) => {
-                        const isCurrent = activeUser?.id === u.id;
-                        return (
-                          <div
-                            key={u.id}
-                            className={`rounded-2xl border p-4 transition ${
-                              isCurrent
-                                ? 'border-emerald-300 bg-emerald-50/50 shadow-xs'
-                                : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between">
-                              <div>
-                                <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-800">
-                                  {u.username}
-                                </span>
-                                <h5 className="mt-1.5 text-xs font-bold text-slate-900">{u.full_name}</h5>
-                                <p className="text-[11px] text-slate-500">
-                                  {u.branch_name ?? 'All Company Outlets'}
-                                </p>
-                              </div>
-                              {renderRoleBadge(u.role)}
-                            </div>
-
-                            <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
-                              <span className="text-[10px] font-semibold text-slate-400">
-                                Status: {u.is_active ? 'Active' : 'Disabled'}
-                              </span>
-
-                              {isCurrent ? (
-                                <span className="text-[11px] font-bold text-emerald-700">Current Session</span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handleSwitchUser(u)}
-                                  disabled={u.is_active !== 1}
-                                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white transition hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-40"
-                                >
-                                  <LogOut className="h-3 w-3" />
-                                  <span>Switch</span>
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         )}
 

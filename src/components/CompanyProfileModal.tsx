@@ -208,14 +208,13 @@ export function CompanyProfileModal() {
               phone: phone.trim(),
               email: email.trim(),
               address: address.trim(),
-              currency_symbol: currencySymbol.trim(),
-              default_tax_rate: Number(defaultTaxRate) || 18,
             },
           }),
         });
 
+        const respData = (await res.json().catch(() => ({}))) as { error?: string };
         if (!res.ok) {
-          throw new Error('Failed to save company profile');
+          throw new Error(respData.error || 'Failed to save company profile');
         }
       } else {
         const payload = {
@@ -227,10 +226,6 @@ export function CompanyProfileModal() {
           phone: phone.trim(),
           email: email.trim(),
           address: address.trim(),
-          currency_symbol: currencySymbol.trim(),
-          default_tax_rate: Number(defaultTaxRate) || 18,
-          default_opening_cash: Number(defaultOpeningCash) || 0,
-          receipt_footer: receiptFooter.trim(),
         };
 
         const res = await fetch('/api/settings', {
@@ -242,16 +237,16 @@ export function CompanyProfileModal() {
           }),
         });
 
+        const respData = (await res.json().catch(() => ({}))) as { error?: string };
         if (!res.ok) {
-          throw new Error('Failed to save company profile');
+          throw new Error(respData.error || 'Failed to save company profile');
         }
       }
 
       await reloadContext();
       showToast('Company profile updated successfully!', 'success');
     } catch (err) {
-      console.error(err);
-      showToast('Error saving company profile', 'error');
+      showToast(err instanceof Error ? err.message : 'Error saving company profile', 'error');
     } finally {
       setSaving(false);
     }
@@ -521,65 +516,6 @@ export function CompanyProfileModal() {
           </div>
 
           {/* ========================================================================= */}
-          {/* CLEAN & SIMPLE SUMMARY RIBBON (3 PRACTICAL CARDS)                         */}
-          {/* ========================================================================= */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-b border-slate-200 bg-white p-3">
-            {/* 1. Active Company */}
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
-                <Store className="h-5 w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                  Active Business
-                </span>
-                <div className="text-xs font-black text-slate-900 truncate" title={businessName}>
-                  {businessName || 'M/S SEASTONE PVC PIPE INDUSTRY'}
-                </div>
-                <span className="text-[10px] text-slate-500 truncate block">
-                  Owner: {ownerName || 'Faisal'}
-                </span>
-              </div>
-            </div>
-
-            {/* 2. Tax Registration */}
-            <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block">
-                  FBR Tax Status
-                </span>
-                <div className="text-xs font-black text-emerald-950 tabular-nums">
-                  NTN: {ntn || '4125890-7'}
-                </div>
-                <span className="text-[10px] text-emerald-700 tabular-nums truncate block">
-                  STRN: {strn || '3277876124891'}
-                </span>
-              </div>
-            </div>
-
-            {/* 3. Contact & Location */}
-            <div className="flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700">
-                <MapPin className="h-5 w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="text-[10px] font-bold text-indigo-800 uppercase tracking-wider block">
-                  Contact &amp; Location
-                </span>
-                <div className="text-xs font-bold text-indigo-950 tabular-nums truncate">
-                  Phone: {phone || '0945-822140'}
-                </div>
-                <span className="text-[10px] text-indigo-700 truncate block" title={address}>
-                  {address || 'Timergara, Lower Dir'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* ========================================================================= */}
           {/* TAB STRIP: 2 CRYSTAL CLEAR TABS                                          */}
           {/* ========================================================================= */}
           <div className="flex items-center justify-between border-b border-slate-200 bg-slate-100/80 px-4 py-2">
@@ -614,18 +550,7 @@ export function CompanyProfileModal() {
               </button>
             </div>
 
-            {/* Quick Action in Header */}
-            {activeTab === 'profile' ? (
-              <button
-                type="button"
-                onClick={handleSaveProfile}
-                disabled={saving}
-                className="hidden sm:inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50 transition"
-              >
-                <Save className="h-3.5 w-3.5" />
-                <span>{saving ? 'Saving...' : 'Save Profile'}</span>
-              </button>
-            ) : isSuperAdmin ? (
+            {activeTab === 'companies' && isSuperAdmin && (
               <button
                 type="button"
                 onClick={handleOpenAddCompany}
@@ -634,7 +559,7 @@ export function CompanyProfileModal() {
                 <Plus className="h-3.5 w-3.5" />
                 <span>Register New Company</span>
               </button>
-            ) : null}
+            )}
           </div>
 
           {/* ========================================================================= */}
@@ -781,17 +706,17 @@ export function CompanyProfileModal() {
                     </div>
                     <div>
                       <h2 className="text-sm font-bold text-slate-900">
-                        2. FBR Tax Numbers &amp; Currency
+                        2. FBR Tax Registration Numbers
                       </h2>
                       <p className="text-[11px] text-slate-500">
-                        Tax registration numbers required for FBR POS invoices and official receipts
+                        Official NTN &amp; STRN printed on FBR POS invoices (currency, tax %, and receipt notes live in System Settings)
                       </p>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {/* NTN Number */}
-                    <div className="sm:col-span-2">
+                    <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-700">
                         FBR NTN Number (National Tax Number)
                       </label>
@@ -805,7 +730,7 @@ export function CompanyProfileModal() {
                     </div>
 
                     {/* STRN Number */}
-                    <div className="sm:col-span-2">
+                    <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-700">
                         Sales Tax Registration Number (STRN)
                       </label>
@@ -816,99 +741,6 @@ export function CompanyProfileModal() {
                         placeholder="e.g. 3277876124891"
                         className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 shadow-2xs tabular-nums focus:border-sky-500 focus:outline-hidden"
                       />
-                    </div>
-
-                    {/* Default Tax Rate */}
-                    <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Standard Sales Tax / GST Rate (%)
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={defaultTaxRate}
-                        onChange={(e) => setDefaultTaxRate(e.target.value)}
-                        placeholder="18"
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 shadow-2xs tabular-nums focus:border-sky-500 focus:outline-hidden"
-                      />
-                    </div>
-
-                    {/* Currency Symbol */}
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Currency Symbol
-                      </label>
-                      <input
-                        type="text"
-                        value={currencySymbol}
-                        onChange={(e) => setCurrencySymbol(e.target.value)}
-                        placeholder="Rs."
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-black text-slate-900 shadow-2xs focus:border-sky-500 focus:outline-hidden"
-                      />
-                    </div>
-
-                    {/* Default Opening Cash */}
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Default Float Cash (Rs.)
-                      </label>
-                      <input
-                        type="number"
-                        value={defaultOpeningCash}
-                        onChange={(e) => setDefaultOpeningCash(e.target.value)}
-                        placeholder="5000"
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 shadow-2xs tabular-nums focus:border-sky-500 focus:outline-hidden"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* CARD 3: THERMAL RECEIPT FOOTER & LIVE PREVIEW */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-                  <div className="flex items-center gap-2 border-b border-slate-100 pb-3 mb-4">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
-                      <Receipt className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <h2 className="text-sm font-bold text-slate-900">
-                        3. Thermal Receipt Note &amp; Footer Message
-                      </h2>
-                      <p className="text-[11px] text-slate-500">
-                        Custom thank you note and tax verification text printed at the bottom of 80mm cash slips
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Receipt Bottom Note Text
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={receiptFooter}
-                        onChange={(e) => setReceiptFooter(e.target.value)}
-                        placeholder="e.g. Thank you for shopping with M/S Seastone PVC Pipe Industry! Verify FBR invoice via Tax Asaan App or SMS to 9966."
-                        className="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-medium text-slate-900 shadow-2xs focus:border-sky-500 focus:outline-hidden leading-relaxed"
-                      />
-                    </div>
-
-                    {/* Live Preview Box */}
-                    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-center">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                        Live Preview on 80mm Receipt Bottom
-                      </span>
-                      <div className="mx-auto max-w-sm rounded border border-slate-200 bg-white p-3 shadow-2xs text-[11px] text-slate-700 leading-relaxed">
-                        <div className="border-t border-dashed border-slate-300 pt-2 mb-2 text-slate-400 text-[10px]">
-                          ------------------------------------------------
-                        </div>
-                        <p className="font-semibold text-slate-800">
-                          {receiptFooter || 'Thank you for shopping with us! Please visit again.'}
-                        </p>
-                        <span className="text-[10px] text-emerald-700 font-bold block mt-1">
-                          FBR Tier-1 Verified POS Invoicing
-                        </span>
-                      </div>
                     </div>
                   </div>
                 </div>

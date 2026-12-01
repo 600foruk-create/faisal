@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePosContext } from './PosContext';
+import { FloatingToast } from './FloatingToast';
 import type { UserSummary } from '@/lib/types';
 
 function isSuperAdminUser(u: UserSummary | null | undefined): boolean {
@@ -98,7 +99,6 @@ export function BackupUtilityModal() {
 
   // Filter Scope
   const [selectedCompanyId, setSelectedCompanyId] = useState<number>(tenantCompanies[0]?.id ?? 1);
-  const [backupScope, setBackupScope] = useState<'ALL' | 'CATALOG' | 'CUSTOMERS' | 'FINANCIALS'>('ALL');
 
   // Live System Data Stats
   const [loadingStats, setLoadingStats] = useState(false);
@@ -202,7 +202,7 @@ export function BackupUtilityModal() {
       data.company = activeCompanyRecord;
       data.backup_metadata = {
         exported_by: activeUser?.full_name || 'Faisal (Super Admin)',
-        export_mode: backupScope,
+        export_mode: 'ALL',
         platform_version: 'SoftifyX POS ERP v2.4 Enterprise',
         generated_at: new Date().toISOString(),
       };
@@ -500,90 +500,37 @@ export function BackupUtilityModal() {
           </div>
         </div>
 
-        {/* Toast Notification */}
-        {toastMessage && (
-          <div
-            className={`flex shrink-0 items-center justify-between px-4 py-2 text-xs font-semibold ${
-              toastMessage.type === 'success'
-                ? 'bg-emerald-600 text-white'
-                : 'bg-rose-600 text-white'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {toastMessage.type === 'success' ? (
-                <CheckCircle2 className="h-4 w-4" />
-              ) : (
-                <AlertCircle className="h-4 w-4" />
-              )}
-              <span>{toastMessage.text}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setToastMessage(null)}
-              className="text-white hover:text-slate-200 cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-
         {/* =========================================================================
-            2. Two Connected Filter Bar (Company & Scope — Clean White & Slate)
+            2. Company Scope Selector (Clean White & Slate)
         ========================================================================== */}
         <div className="shrink-0 border-b border-slate-200 bg-slate-50/80 p-3 sm:p-4">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {/* Filter 1: Company Selector */}
-            <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
-              <label className="mb-1.5 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-700">
-                <span className="flex items-center gap-1.5">
-                  <Building2 className="h-3.5 w-3.5 text-sky-600" />
-                  1. Select Target Company:
-                </span>
-                <span className="rounded bg-sky-100 border border-sky-300 px-1.5 py-0.5 text-[10px] font-bold text-sky-900">
-                  {tenantCompanies.length} Registered
-                </span>
-              </label>
-              {isSuperAdmin && tenantCompanies.length > 1 ? (
-                <select
-                  value={selectedCompanyId}
-                  onChange={(e) => setSelectedCompanyId(Number(e.target.value))}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-2xs transition focus:border-sky-600 focus:outline-hidden focus:ring-1 focus:ring-sky-600"
-                >
-                  {tenantCompanies.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.business_name} ({c.company_code}) • Owner: {c.owner_name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <div className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800">
-                  {activeCompanyRecord.business_name} ({activeCompanyRecord.company_code})
-                </div>
-              )}
-            </div>
-
-            {/* Filter 2: Backup Scope Selector */}
-            <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
-              <label className="mb-1.5 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-700">
-                <span className="flex items-center gap-1.5">
-                  <HardDrive className="h-3.5 w-3.5 text-emerald-600" />
-                  2. Select Archive Scope / Format:
-                </span>
-                <span className="rounded bg-emerald-100 border border-emerald-300 px-1.5 py-0.5 text-[10px] font-bold text-emerald-900">
-                  Encrypted Vault
-                </span>
-              </label>
+          <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
+            <label className="mb-1.5 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-700">
+              <span className="flex items-center gap-1.5">
+                <Building2 className="h-3.5 w-3.5 text-sky-600" />
+                Select Target Company:
+              </span>
+              <span className="rounded bg-sky-100 border border-sky-300 px-1.5 py-0.5 text-[10px] font-bold text-sky-900">
+                {tenantCompanies.length} Registered
+              </span>
+            </label>
+            {isSuperAdmin && tenantCompanies.length > 1 ? (
               <select
-                value={backupScope}
-                onChange={(e) => setBackupScope(e.target.value as any)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-2xs transition focus:border-emerald-600 focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
+                value={selectedCompanyId}
+                onChange={(e) => setSelectedCompanyId(Number(e.target.value))}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-2xs transition focus:border-sky-600 focus:outline-hidden focus:ring-1 focus:ring-sky-600"
               >
-                <option value="ALL">Full System Vault (Master Catalog + Invoices + Customers + Users + Settings)</option>
-                <option value="CATALOG">Master Inventory Catalog Only (Products, Barcodes, Cost & Sale Rates)</option>
-                <option value="CUSTOMERS">Customers Directory CRM Only (Accounts, Khata Ledger, Credit Limits)</option>
-                <option value="FINANCIALS">Fiscal Transactions Only (Sales Invoices, Held Carts, Day Closings)</option>
+                {tenantCompanies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.business_name} ({c.company_code}) • Owner: {c.owner_name}
+                  </option>
+                ))}
               </select>
-            </div>
+            ) : (
+              <div className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800">
+                {activeCompanyRecord.business_name} ({activeCompanyRecord.company_code})
+              </div>
+            )}
           </div>
         </div>
 
@@ -994,6 +941,7 @@ export function BackupUtilityModal() {
           </div>
         </div>
       </div>
+      <FloatingToast toast={toastMessage} onClose={() => setToastMessage(null)} />
     </div>
   );
 }

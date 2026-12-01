@@ -74,7 +74,6 @@ const ADMIN_SUBHEADER_MENUS: DropdownGroup[] = [
       { label: 'Branches & Counters', action: 'open_branches_modal', icon: Store },
       { label: 'User Logins', action: 'open_users_modal', icon: UserCheck },
       { label: 'User Rights', action: 'open_user_rights_modal', icon: ShieldCheck },
-      { label: 'Passwords', action: 'open_passwords_modal', icon: KeyRound },
       { label: 'System Settings & Currency', action: 'open_system_settings_modal', icon: SlidersHorizontal },
       { label: 'Clear Transactions', action: 'open_clear_transactions_modal', icon: Trash2 },
       { label: 'BackUp Utility', action: 'backup', icon: DatabaseBackup },
@@ -610,9 +609,6 @@ export function PosHeader() {
                     >
                       Sign In
                     </button>
-                    <p className="text-[11px] text-slate-400">
-                      Demo: admin / admin123, cashier.timergara / 1234
-                    </p>
                   </form>
                 ) : (
                   <div className="space-y-3">

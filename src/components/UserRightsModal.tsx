@@ -53,8 +53,6 @@ const ERP_RIGHTS: RightItem[] = [
   { key: 'companies_list', label: 'List Of Companies', category: 'Administration', superAdminOnly: true },
   { key: 'user_logins', label: 'User Logins', category: 'Administration', superAdminOnly: true },
   { key: 'user_rights', label: 'User Rights', category: 'Administration', superAdminOnly: true },
-  { key: 'passwords', label: 'Passwords', category: 'Administration', superAdminOnly: true },
-  { key: 'financial_year', label: 'Financial Year', category: 'Administration', superAdminOnly: true },
   { key: 'clear_transactions', label: 'Clear Transactions', category: 'Administration', superAdminOnly: true },
   { key: 'branches_counters', label: 'Branches & Counters', category: 'Administration', superAdminOnly: true },
   { key: 'system_settings', label: 'System Settings & Currency', category: 'Administration', superAdminOnly: true },
