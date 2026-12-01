@@ -802,5 +802,120 @@ describe('Multi-Branch POS & FBR Integration Service', () => {
     });
     assert.ok(ok.branches.some((b) => b.code === 'NEW-UNIQ-BR'));
   });
+
+  it('persists discountTotal, split payment aliases, custom item taxRate, cashier identity, and stock/dashboard updates', async () => {
+    const db = createInMemoryDb(true);
+    const { branches, terminals } = getBranchesWithTerminals(db);
+    const branch = branches.find((b) => b.company_code === 'SEASTONE')!;
+    const terminal = terminals.find((t) => t.branch_id === branch.id)!;
+    const products = getProducts(db, { branchId: branch.id });
+    const prod = products[0];
+    const initialStock = prod.stock_qty;
+    const initialSeq = terminal.next_sequence;
+
+    const invoice = await createSale(db, {
+      branchId: branch.id,
+      terminalId: terminal.id,
+      userId: 1,
+      cashierName: 'Bilal Counter 1',
+      paymentMode: 'SPLIT',
+      discountTotal: 50,
+      splitCash: 450,
+      splitCard: 300,
+      splitBank: 300,
+      items: [
+        {
+          productId: prod.id,
+          quantity: 2,
+          unitPrice: 500,
+          taxRate: 10,
+        },
+      ],
+    });
+
+    assert.equal(invoice.cashier_name, 'Bilal Counter 1');
+    assert.equal(invoice.discount_total, 50);
+    assert.equal(invoice.cash_amount, 450);
+    assert.equal(invoice.card_amount, 300);
+    assert.equal(invoice.bank_amount, 300);
+    // 2 * 500 = 1000 subtotal, tax 10% = 100, minus 50 invoice discount = 1050
+    assert.equal(invoice.subtotal, 1000);
+    assert.equal(invoice.tax_total, 100);
+    assert.equal(invoice.total_amount, 1050);
+    assert.equal(invoice.items[0].tax_rate, 10);
+
+    const updatedProducts = getProducts(db, { branchId: branch.id });
+    assert.equal(updatedProducts.find((p) => p.id === prod.id)!.stock_qty, initialStock - 2);
+
+    const updatedTerms = getBranchesWithTerminals(db).terminals;
+    assert.equal(updatedTerms.find((t) => t.id === terminal.id)!.next_sequence, initialSeq + 1);
+
+    const today = getLocalIsoDate();
+    const dash = getDashboardSummary(db, {
+      branchId: branch.id,
+      fromDate: today,
+      toDate: today,
+    });
+    assert.ok(dash.recent_invoices.some((r) => r.id === invoice.id && r.cashier_name === 'Bilal Counter 1'));
+  });
+
+  it('isolates dashboard metrics and held carts by companyCode', () => {
+    const db = createInMemoryDb(true);
+    const today = getLocalIsoDate();
+
+    saveCompanyTenant(db, {
+      company_code: 'ACME-CO',
+      business_name: 'ACME Pipes',
+      owner_name: 'Ali',
+      phone: '03001112233',
+      address: 'Lahore',
+    });
+
+    const { branches } = getBranchesWithTerminals(db);
+    const acmeBranch = branches.find((b) => b.company_code === 'ACME-CO')!;
+    assert.ok(acmeBranch);
+
+    // Hold a cart in ACME-CO
+    const prod = getProducts(db, { branchId: acmeBranch.id })[0];
+    const acmeCart = holdCart(db, {
+      branchId: acmeBranch.id,
+      cashierName: 'ACME Cashier',
+      customerName: 'ACME Walk-in',
+      items: [
+        {
+          productId: prod.id,
+          sku: prod.sku,
+          name: prod.name,
+          unitPrice: 100,
+          taxRate: 18,
+          quantity: 1,
+          discountAmount: 0,
+        },
+      ],
+    });
+
+    const seastoneHolds = listHeldCarts(db, null, 'SEASTONE');
+    const acmeHolds = listHeldCarts(db, null, 'ACME-CO');
+    assert.ok(!seastoneHolds.some((h) => h.id === acmeCart.id));
+    assert.ok(acmeHolds.some((h) => h.id === acmeCart.id));
+
+    const seastoneDash = getDashboardSummary(db, {
+      branchId: null,
+      fromDate: today,
+      toDate: today,
+      companyCode: 'SEASTONE',
+    });
+    assert.ok(seastoneDash.branch_breakdown.every((b) => b.branch_id !== acmeBranch.id));
+    assert.ok(seastoneDash.recent_invoices.every((i) => i.branch_id !== acmeBranch.id));
+
+    const acmeDash = getDashboardSummary(db, {
+      branchId: null,
+      fromDate: today,
+      toDate: today,
+      companyCode: 'ACME-CO',
+    });
+    assert.equal(acmeDash.held_carts_count, 1);
+    assert.ok(acmeDash.branch_breakdown.some((b) => b.branch_id === acmeBranch.id));
+  });
 });
 

@@ -6,8 +6,9 @@ import { deleteHeldCart, holdCart, listHeldCarts } from '../../../lib/pos-servic
 export async function GET(req: NextRequest) {
   try {
     const branchId = parseOptionalInt(req.nextUrl.searchParams.get('branchId'));
+    const companyCode = req.nextUrl.searchParams.get('companyCode') || undefined;
     const db = getDb();
-    const carts = listHeldCarts(db, branchId);
+    const carts = listHeldCarts(db, branchId, companyCode);
     return jsonOk({ carts });
   } catch (err) {
     return jsonError(err, 500);

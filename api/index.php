@@ -79,10 +79,11 @@ try {
     if ($route === 'dashboard' && $method === 'GET') {
         $today = date('Y-m-d');
         $branchId = parse_opt_int($_GET['branchId'] ?? null);
+        $companyCode = !empty($_GET['companyCode']) ? trim((string)$_GET['companyCode']) : null;
         $fromDate = !empty($_GET['fromDate']) ? (string)$_GET['fromDate'] : $today;
         $toDate = !empty($_GET['toDate']) ? (string)$_GET['toDate'] : $today;
         $limit = (int)($_GET['limit'] ?? 15) ?: 15;
-        json_out(mysql_get_dashboard_summary($pdo, $branchId, $fromDate, $toDate, $limit));
+        json_out(mysql_get_dashboard_summary($pdo, $branchId, $fromDate, $toDate, $limit, $companyCode));
     }
 
     if ($route === 'products') {
@@ -313,7 +314,8 @@ try {
     if ($route === 'hold') {
         if ($method === 'GET') {
             $branchId = parse_opt_int($_GET['branchId'] ?? null);
-            json_out(['carts' => mysql_list_held_carts($pdo, $branchId)]);
+            $companyCode = !empty($_GET['companyCode']) ? trim((string)$_GET['companyCode']) : null;
+            json_out(['carts' => mysql_list_held_carts($pdo, $branchId, $companyCode)]);
         }
         if ($method === 'POST') {
             $body = read_json_body();
@@ -334,6 +336,21 @@ try {
                 json_out(['error' => 'Valid held cart ID is required'], 400);
             }
             mysql_delete_held_cart($pdo, $id);
+            json_out(['deleted' => true]);
+        }
+    }
+
+    if (preg_match('#^hold/(\d+)$#', $route, $hm)) {
+        $holdId = (int)$hm[1];
+        if ($method === 'GET') {
+            $cart = mysql_get_held_cart($pdo, $holdId);
+            if ($cart === null) {
+                json_out(['error' => 'Held cart not found'], 404);
+            }
+            json_out(['cart' => $cart]);
+        }
+        if ($method === 'DELETE') {
+            mysql_delete_held_cart($pdo, $holdId);
             json_out(['deleted' => true]);
         }
     }

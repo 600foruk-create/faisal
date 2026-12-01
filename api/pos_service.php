@@ -1387,12 +1387,13 @@ function mysql_get_customers(PDO $pdo, ?int $branchId = null, ?string $companyCo
 function mysql_create_customer(PDO $pdo, array $input): array
 {
     $now = date('Y-m-d H:i:s');
+    $branchVal = !empty($input['branch_id']) ? (int)$input['branch_id'] : (!empty($input['branchId']) ? (int)$input['branchId'] : null);
     $stmt = $pdo->prepare(
         'INSERT INTO customers (branch_id, name, phone, cnic, ntn, is_walk_in, created_at)
          VALUES (?, ?, ?, ?, ?, 0, ?)'
     );
     $stmt->execute([
-        !empty($input['branch_id']) ? (int)$input['branch_id'] : null,
+        $branchVal,
         trim((string)$input['name']),
         trim((string)($input['phone'] ?? '')),
         trim((string)($input['cnic'] ?? '')),
@@ -1438,13 +1439,18 @@ function mysql_delete_customer(PDO $pdo, int $id): bool
     return true;
 }
 
-function mysql_get_dashboard_summary(PDO $pdo, ?int $branchId, string $fromDate, string $toDate, int $limit = 15): array
+function mysql_get_dashboard_summary(PDO $pdo, ?int $branchId, string $fromDate, string $toDate, int $limit = 15, ?string $companyCode = null): array
 {
+    ensure_branches_company_column($pdo);
+    $cleanCompany = $companyCode ? strtoupper(trim($companyCode)) : '';
     $where = ['i.invoice_date >= ?', 'i.invoice_date <= ?'];
     $params = [$fromDate, $toDate];
     if ($branchId) {
         $where[] = 'i.branch_id = ?';
         $params[] = $branchId;
+    } elseif ($cleanCompany !== '') {
+        $where[] = 'i.branch_id IN (SELECT id FROM branches WHERE UPPER(company_code) = ?)';
+        $params[] = $cleanCompany;
     }
     $whereSql = implode(' AND ', $where);
 
@@ -1467,13 +1473,21 @@ function mysql_get_dashboard_summary(PDO $pdo, ?int $branchId, string $fromDate,
     if ($branchId) {
         $pendStmt = $pdo->prepare("SELECT COUNT(*) FROM invoices WHERE branch_id = ? AND fbr_status IN ('PENDING', 'FAILED')");
         $pendStmt->execute([$branchId]);
+    } elseif ($cleanCompany !== '') {
+        $pendStmt = $pdo->prepare("SELECT COUNT(*) FROM invoices WHERE branch_id IN (SELECT id FROM branches WHERE UPPER(company_code) = ?) AND fbr_status IN ('PENDING', 'FAILED')");
+        $pendStmt->execute([$cleanCompany]);
     } else {
         $pendStmt = $pdo->query("SELECT COUNT(*) FROM invoices WHERE fbr_status IN ('PENDING', 'FAILED')");
     }
     $pendingCount = (int)$pendStmt->fetchColumn();
 
-    $bFilter = $branchId ? 'AND b.id = ?' : '';
-    $bParams = $branchId ? [$fromDate, $toDate, $fromDate, $toDate, $branchId] : [$fromDate, $toDate, $fromDate, $toDate];
+    $bFilter = $branchId ? 'AND b.id = ?' : ($cleanCompany !== '' ? 'AND UPPER(b.company_code) = ?' : '');
+    $bParams = [$fromDate, $toDate, $fromDate, $toDate];
+    if ($branchId) {
+        $bParams[] = $branchId;
+    } elseif ($cleanCompany !== '') {
+        $bParams[] = $cleanCompany;
+    }
     $bStmt = $pdo->prepare(
         "SELECT
            b.id AS branch_id,
@@ -1593,6 +1607,9 @@ function mysql_get_dashboard_summary(PDO $pdo, ?int $branchId, string $fromDate,
     if ($branchId) {
         $hStmt = $pdo->prepare('SELECT COUNT(*) FROM held_carts WHERE branch_id = ?');
         $hStmt->execute([$branchId]);
+    } elseif ($cleanCompany !== '') {
+        $hStmt = $pdo->prepare('SELECT COUNT(*) FROM held_carts WHERE branch_id IN (SELECT id FROM branches WHERE UPPER(company_code) = ?)');
+        $hStmt->execute([$cleanCompany]);
     } else {
         $hStmt = $pdo->query('SELECT COUNT(*) FROM held_carts');
     }
@@ -1948,7 +1965,7 @@ function mysql_create_sale(PDO $pdo, array $input): array
             $gross = round_money($unitPrice * $qty);
             $discountAmt = round_money(max(0.0, min($gross, (float)($reqItem['discountAmount'] ?? 0))));
             $netSale = round_money($gross - $discountAmt);
-            $taxRate = (float)$product['tax_rate'];
+            $taxRate = isset($reqItem['taxRate']) ? (float)$reqItem['taxRate'] : (float)$product['tax_rate'];
             $taxCharged = round_money(($netSale * $taxRate) / 100);
             $lineTotal = round_money($netSale + $taxCharged);
 
@@ -1969,7 +1986,7 @@ function mysql_create_sale(PDO $pdo, array $input): array
             ];
         }
 
-        $extraDiscount = round_money(max(0.0, (float)($input['invoiceDiscount'] ?? 0)));
+        $extraDiscount = round_money(max(0.0, (float)($input['invoiceDiscount'] ?? $input['discountTotal'] ?? 0)));
         $discountTotal = round_money($itemDiscountSum + $extraDiscount);
         $totalAmount = round_money(max(0.0, $subtotal - $discountTotal + $taxTotal));
 
@@ -1991,9 +2008,9 @@ function mysql_create_sale(PDO $pdo, array $input): array
             $bankAmount = $totalAmount;
             $tenderedAmount = $totalAmount;
         } else {
-            $cashAmount = round_money(max(0.0, (float)($input['cashAmount'] ?? 0)));
-            $cardAmount = round_money(max(0.0, (float)($input['cardAmount'] ?? 0)));
-            $bankAmount = round_money(max(0.0, (float)($input['bankAmount'] ?? 0)));
+            $cashAmount = round_money(max(0.0, (float)($input['cashAmount'] ?? $input['splitCash'] ?? 0)));
+            $cardAmount = round_money(max(0.0, (float)($input['cardAmount'] ?? $input['splitCard'] ?? 0)));
+            $bankAmount = round_money(max(0.0, (float)($input['bankAmount'] ?? $input['splitBank'] ?? 0)));
             $paid = round_money($cashAmount + $cardAmount + $bankAmount);
             if ($paid < $totalAmount) {
                 $cashAmount = round_money($cashAmount + ($totalAmount - $paid));
@@ -2267,6 +2284,7 @@ function mysql_hold_cart(PDO $pdo, array $input): array
     $discountTotal = round_money((float)($input['discountTotal'] ?? 0));
     $totalAmount = round_money(max(0.0, $itemsTotal - $discountTotal));
 
+    $customerName = trim((string)($input['customerName'] ?? '')) ?: 'Walk-in Customer';
     $pdo->prepare(
         'INSERT INTO held_carts (
            hold_code, branch_id, customer_id, customer_name, user_id, cashier_name,
@@ -2276,7 +2294,7 @@ function mysql_hold_cart(PDO $pdo, array $input): array
         $holdCode,
         (int)$input['branchId'],
         !empty($input['customerId']) ? (int)$input['customerId'] : null,
-        (string)$input['customerName'],
+        $customerName,
         !empty($input['userId']) ? (int)$input['userId'] : null,
         (string)($input['cashierName'] ?? 'Cashier'),
         json_encode($input['items']),
@@ -2298,8 +2316,22 @@ function mysql_hold_cart(PDO $pdo, array $input): array
     return cast_held_cart($stmt->fetch());
 }
 
-function mysql_list_held_carts(PDO $pdo, ?int $branchId = null): array
+function mysql_get_held_cart(PDO $pdo, int $id): ?array
 {
+    $stmt = $pdo->prepare(
+        'SELECT h.*, b.display_name AS branch_display_name
+         FROM held_carts h
+         JOIN branches b ON b.id = h.branch_id
+         WHERE h.id = ?'
+    );
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    return $row ? cast_held_cart($row) : null;
+}
+
+function mysql_list_held_carts(PDO $pdo, ?int $branchId = null, ?string $companyCode = null): array
+{
+    ensure_branches_company_column($pdo);
     if ($branchId) {
         $stmt = $pdo->prepare(
             'SELECT h.*, b.display_name AS branch_display_name
@@ -2309,6 +2341,18 @@ function mysql_list_held_carts(PDO $pdo, ?int $branchId = null): array
              ORDER BY h.created_at DESC, h.id DESC'
         );
         $stmt->execute([$branchId]);
+        return array_map('cast_held_cart', $stmt->fetchAll());
+    }
+    $cleanCompany = $companyCode ? strtoupper(trim($companyCode)) : '';
+    if ($cleanCompany !== '') {
+        $stmt = $pdo->prepare(
+            'SELECT h.*, b.display_name AS branch_display_name
+             FROM held_carts h
+             JOIN branches b ON b.id = h.branch_id
+             WHERE UPPER(b.company_code) = ?
+             ORDER BY h.created_at DESC, h.id DESC'
+        );
+        $stmt->execute([$cleanCompany]);
         return array_map('cast_held_cart', $stmt->fetchAll());
     }
     $rows = $pdo->query(

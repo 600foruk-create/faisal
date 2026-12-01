@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Printer, RefreshCw, Undo2, X } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
@@ -15,7 +14,7 @@ interface InvoiceModalProps {
 }
 
 export function InvoiceModal({ invoiceId, onClose, onSynced }: InvoiceModalProps) {
-  const { settings } = usePosContext();
+  const { settings, openSalesReturnModal } = usePosContext();
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -257,14 +256,17 @@ export function InvoiceModal({ invoiceId, onClose, onSynced }: InvoiceModalProps
             <div className="no-print mt-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {invoice.invoice_type === 'SALE' && (
-                  <Link
-                    href={`/returns?invoice=${encodeURIComponent(invoice.invoice_no)}`}
-                    onClick={onClose}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      openSalesReturnModal(invoice.invoice_no);
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     <Undo2 className="h-3.5 w-3.5" />
                     Process Return
-                  </Link>
+                  </button>
                 )}
                 {invoice.fbr_status !== 'SUBMITTED' && (
                   <button

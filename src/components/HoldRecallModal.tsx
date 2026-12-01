@@ -49,6 +49,8 @@ export function HoldRecallModal() {
   const {
     branches,
     activeBranchId,
+    activeUser,
+    isSuperAdmin,
     settings,
     closeHoldRecallModal,
     openPosSale,
@@ -89,6 +91,9 @@ export function HoldRecallModal() {
     try {
       const params = new URLSearchParams();
       if (branchId) params.set('branchId', String(branchId));
+      if (!isSuperAdmin && !branchId) {
+        params.set('companyCode', activeUser?.company_code || 'SEASTONE');
+      }
       const res = await fetch(`/api/hold?${params.toString()}`);
       if (res.ok) {
         const data = (await res.json()) as { carts?: HeldCartRecord[] };
@@ -105,7 +110,7 @@ export function HoldRecallModal() {
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, [showToast, isSuperAdmin, activeUser]);
 
   useEffect(() => {
     void loadCarts(selectedBranchId);

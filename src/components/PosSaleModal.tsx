@@ -56,20 +56,27 @@ interface RowItem {
 interface HeldCartSummary {
   id: number;
   branch_id: number;
+  customer_id?: number | null;
   customer_name: string;
   total_amount: number;
   discount_total?: number;
   item_count: number;
   created_at: string;
   notes?: string;
+  items_json?: string;
   items?: Array<{
-    productId: number;
+    productId?: number;
+    product_id?: number;
     sku: string;
-    name: string;
-    unitPrice: number;
-    taxRate: number;
+    name?: string;
+    itemName?: string;
+    unitPrice?: number;
+    unit_price?: number;
+    taxRate?: number;
+    tax_rate?: number;
     quantity: number;
-    discountAmount: number;
+    discountAmount?: number;
+    discount_amount?: number;
   }>;
 }
 
@@ -102,11 +109,15 @@ export function PosSaleModal() {
     heldCount,
     refreshHeldCount,
     refreshNonce,
+    triggerRefresh,
+    reloadContext,
     closePosSale,
     openCustomerModal,
     selectedCustomerId: contextCustomerId,
     customerRefreshNonce,
+    triggerCustomerRefresh,
     inventoryRefreshNonce,
+    triggerInventoryRefresh,
     selectedProductIdForPos,
     setSelectedProductIdForPos,
     recalledCartForPos,
@@ -390,9 +401,11 @@ export function PosSaleModal() {
     terminals[0];
 
   const generatedInvoiceNo = useMemo(() => {
-    const prefix = activeTerminal?.invoice_prefix || activeBranch?.code || 'HRP';
-    const seq = activeTerminal?.next_sequence || 46;
-    return `${prefix}-POS-${seq}`;
+    const seq = activeTerminal?.next_sequence || 1;
+    const prefix = activeTerminal?.invoice_prefix
+      ? activeTerminal.invoice_prefix
+      : `${activeBranch?.code || 'HRP'}-POS`;
+    return `${prefix}-${seq}`;
   }, [activeTerminal, activeBranch]);
 
   // Calculated rows
@@ -549,7 +562,7 @@ export function PosSaleModal() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          branchId,
+          branch_id: branchId,
           name: newCustName.trim(),
           phone: newCustPhone.trim() || undefined,
           cnic: newCustCnic.trim() || undefined,
@@ -562,6 +575,7 @@ export function PosSaleModal() {
         setCustomers((prev) => [...prev, data.customer]);
         setSelectedCustomerId(data.customer.id);
         setCustomerAddress(data.customer.phone || data.customer.name || 'Haripur');
+        triggerCustomerRefresh();
         setShowNewCustomer(false);
         setNewCustName('');
         setNewCustPhone('');
@@ -585,11 +599,14 @@ export function PosSaleModal() {
     }
 
     try {
+      const selectedCustomer = customers.find((c) => c.id === selectedCustomerId);
       const payload = {
         branchId,
         terminalId: activeTerminal?.id ?? 1,
         userId: activeUser?.id ?? 1,
+        cashierName: activeUser?.full_name || activeUser?.username || 'Cashier',
         customerId: selectedCustomerId,
+        customerName: selectedCustomer?.name || 'Walk-in Customer',
         notes: notes || `Parked counter bill ${generatedInvoiceNo}`,
         items: filled.map((r) => ({
           productId: r.productId,
@@ -641,64 +658,59 @@ export function PosSaleModal() {
 
   const recallHeldCart = async (cart: HeldCartSummary) => {
     try {
-      const res = await fetch(`/api/hold/${cart.id}`);
-      if (res.ok) {
-        const data = (await res.json()) as {
-          cart: {
-            id: number;
-            branch_id: number;
-            customer_id?: number;
-            notes?: string;
-            discount_total?: number;
-            items: Array<{
-              product_id: number;
-              sku: string;
-              name: string;
-              unit_price: number;
-              tax_rate: number;
-              quantity: number;
-              discount_amount: number;
-            }>;
-          };
-        };
-
-        const c = data.cart;
-        if (c.items && c.items.length > 0) {
-          const newRows: RowItem[] = c.items.map((it) => {
-            const matched = products.find((p) => p.id === it.product_id || p.sku === it.sku);
-            return {
-              id: Math.random().toString(36).slice(2, 9),
-              productId: it.product_id,
-              itemCode: it.sku,
-              hsCode:
-                (matched as unknown as { hs_code?: string; hsCode?: string })?.hs_code ||
-                '3917.2390',
-              description: it.name,
-              pieces: it.quantity,
-              qty: it.quantity,
-              unit: matched?.unit || '',
-              rate: it.unit_price,
-              taxRate: it.tax_rate ?? 18,
-              discountAmount: it.discount_amount ?? 0,
-            };
-          });
-
-          while (newRows.length < DEFAULT_ROW_COUNT) {
-            newRows.push(createEmptyRow());
-          }
-
-          setRows(newRows);
-          setInvoiceDiscount(c.discount_total || 0);
-          setNotes(c.notes || '');
-          setHeldCartId(c.id);
-          if (c.customer_id) setSelectedCustomerId(c.customer_id);
-
-          await fetch(`/api/hold/${cart.id}`, { method: 'DELETE' });
-          await refreshHeldCount();
-
-          setShowRecallModal(false);
-          setMessage({ type: 'success', text: `Held bill #${cart.id} loaded into POS Sale.` });
+      let parsedItems = cart.items || [];
+      if (parsedItems.length === 0 && cart.items_json) {
+        try {
+          parsedItems = JSON.parse(cart.items_json) as NonNullable<HeldCartSummary['items']>;
+        } catch {
+          parsedItems = [];
         }
+      }
+
+      if (parsedItems.length > 0) {
+        const newRows: RowItem[] = parsedItems.map((it) => {
+          const itemProductId = it.productId ?? it.product_id ?? null;
+          const matched = products.find(
+            (p) => (itemProductId !== null && p.id === itemProductId) || p.sku === it.sku
+          );
+          return {
+            id: Math.random().toString(36).slice(2, 9),
+            productId: matched?.id ?? itemProductId,
+            itemCode: it.sku || matched?.sku || '',
+            hsCode:
+              (matched as unknown as { hs_code?: string; hsCode?: string })?.hs_code ||
+              '3917.2390',
+            description: it.name || it.itemName || matched?.name || '',
+            pieces: it.quantity,
+            qty: it.quantity,
+            unit: matched?.unit || '',
+            rate: it.unitPrice ?? it.unit_price ?? matched?.sale_price ?? 0,
+            taxRate: it.taxRate ?? it.tax_rate ?? 18,
+            discountAmount: it.discountAmount ?? it.discount_amount ?? 0,
+          };
+        });
+
+        while (newRows.length < DEFAULT_ROW_COUNT) {
+          newRows.push(createEmptyRow());
+        }
+
+        setRows(newRows);
+        setInvoiceDiscount(cart.discount_total || 0);
+        setNotes(cart.notes || '');
+        setHeldCartId(cart.id);
+        if (cart.customer_id) setSelectedCustomerId(cart.customer_id);
+
+        await fetch('/api/hold', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', id: cart.id }),
+        });
+        await refreshHeldCount();
+
+        setShowRecallModal(false);
+        setMessage({ type: 'success', text: `Held bill #${cart.id} loaded into POS Sale.` });
+      } else {
+        setMessage({ type: 'error', text: 'Held bill has no line items to recall.' });
       }
     } catch {
       setMessage({ type: 'error', text: 'Error recalling bill.' });
@@ -713,34 +725,66 @@ export function PosSaleModal() {
       return;
     }
 
+    const resolvedItems: Array<{
+      productId: number;
+      sku: string;
+      name: string;
+      unitPrice: number;
+      taxRate: number;
+      quantity: number;
+      discountAmount: number;
+    }> = [];
+
+    for (const r of filled) {
+      let resolvedId = r.productId;
+      if (resolvedId === null && r.itemCode.trim()) {
+        const code = r.itemCode.trim().toLowerCase();
+        const match = products.find(
+          (p) => p.sku.toLowerCase() === code || p.barcode.toLowerCase() === code
+        );
+        if (match) resolvedId = match.id;
+      }
+      if (resolvedId === null) {
+        setMessage({
+          type: 'error',
+          text: `Please select a valid inventory item for "${r.itemCode || r.description || `Row ${r.index}`}".`,
+        });
+        return;
+      }
+      resolvedItems.push({
+        productId: resolvedId,
+        sku: r.itemCode,
+        name: r.description,
+        unitPrice: r.rate,
+        taxRate: r.taxRate,
+        quantity: r.qty,
+        discountAmount: r.discountAmount,
+      });
+    }
+
     setSubmitting(true);
     try {
       const payload = {
         branchId,
         terminalId: activeTerminal?.id ?? 1,
+        userId: activeUser?.id ?? null,
+        cashierName: activeUser?.full_name || activeUser?.username || 'POS Cashier',
         customerId: selectedCustomerId,
         invoiceType: 'SALE' as const,
         paymentMode,
         tenderedAmount: paymentMode === 'CASH' ? tenderedNum : totals.grandTotal,
         changeAmount: changeDue,
+        invoiceDiscount,
         discountTotal: invoiceDiscount,
         notes: notes || undefined,
-        splitCash: paymentMode === 'SPLIT' ? Number(splitCash) || 0 : undefined,
-        splitCard: paymentMode === 'SPLIT' ? Number(splitCard) || 0 : undefined,
-        splitBank: paymentMode === 'SPLIT' ? Number(splitBank) || 0 : undefined,
+        cashAmount: paymentMode === 'SPLIT' ? Number(splitCash) || 0 : undefined,
+        cardAmount: paymentMode === 'SPLIT' ? Number(splitCard) || 0 : undefined,
+        bankAmount: paymentMode === 'SPLIT' ? Number(splitBank) || 0 : undefined,
         heldCartId: heldCartId ?? undefined,
-        items: filled.map((r) => ({
-          productId: r.productId,
-          sku: r.itemCode,
-          name: r.description,
-          unitPrice: r.rate,
-          taxRate: r.taxRate,
-          quantity: r.qty,
-          discountAmount: r.discountAmount,
-        })),
+        items: resolvedItems,
       };
 
-      const res = await fetch('/api/sale', {
+      const res = await fetch('/api/sales', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -755,7 +799,9 @@ export function PosSaleModal() {
         }
         setShowPaymentModal(false);
         clearAllRows();
-        await refreshHeldCount();
+        await Promise.all([refreshHeldCount(), reloadContext(), loadCatalog()]);
+        triggerInventoryRefresh();
+        triggerRefresh();
         setMessage({
           type: 'success',
           text: `Sale recorded successfully! Invoice ${data.invoice.invoice_no}${shouldPrint ? ' (Opening receipt...)' : ' (Saved in Ledger)'}`,
@@ -1993,7 +2039,10 @@ export function PosSaleModal() {
         <InvoiceModal
           invoiceId={completedInvoiceId}
           onClose={() => setCompletedInvoiceId(null)}
-          onSynced={() => void loadCatalog()}
+          onSynced={() => {
+            void loadCatalog();
+            triggerRefresh();
+          }}
         />
       </div>
     </div>

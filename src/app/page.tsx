@@ -42,6 +42,7 @@ export default function MainDashboardPage() {
     branches,
     activeBranchId,
     activeUser,
+    isSuperAdmin,
     settings,
     refreshNonce,
     openPosSale,
@@ -80,6 +81,7 @@ export default function MainDashboardPage() {
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     try {
+      const companyCodeParam = !isSuperAdmin ? (activeUser?.company_code || 'SEASTONE') : '';
       const isTodaySelected = fromDate === todayIso && toDate === todayIso;
       const periodParams = new URLSearchParams({
         branchId: selectedBranchId,
@@ -87,6 +89,7 @@ export default function MainDashboardPage() {
         toDate,
         limit: '15',
       });
+      if (companyCodeParam) periodParams.set('companyCode', companyCodeParam);
 
       if (isTodaySelected) {
         const res = await fetch(`/api/dashboard?${periodParams.toString()}`);
@@ -102,6 +105,7 @@ export default function MainDashboardPage() {
           toDate: todayIso,
           limit: '5',
         });
+        if (companyCodeParam) todayParams.set('companyCode', companyCodeParam);
         const [periodRes, todayRes] = await Promise.all([
           fetch(`/api/dashboard?${periodParams.toString()}`),
           fetch(`/api/dashboard?${todayParams.toString()}`),
@@ -116,7 +120,7 @@ export default function MainDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedBranchId, fromDate, toDate, todayIso]);
+  }, [selectedBranchId, fromDate, toDate, todayIso, isSuperAdmin, activeUser]);
 
   useEffect(() => {
     void loadDashboard();

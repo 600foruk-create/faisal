@@ -19,6 +19,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
       branch_id?: number | null;
+      branchId?: number | null;
       name: string;
       phone?: string;
       cnic?: string;
@@ -30,7 +31,10 @@ export async function POST(req: NextRequest) {
       return jsonError(new Error('Customer name is required'), 400);
     }
     const db = getDb();
-    const customer = createCustomer(db, body);
+    const customer = createCustomer(db, {
+      ...body,
+      branch_id: body.branch_id ?? body.branchId ?? null,
+    });
     return jsonOk({ customer }, 201);
   } catch (err) {
     return jsonError(err, 400);

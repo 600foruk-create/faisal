@@ -8,13 +8,14 @@ export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
     const branchId = parseOptionalInt(sp.get('branchId'));
+    const companyCode = sp.get('companyCode') || undefined;
     const today = getLocalIsoDate();
     const fromDate = sp.get('fromDate') || today;
     const toDate = sp.get('toDate') || today;
     const limit = Number(sp.get('limit') || '15') || 15;
 
     const db = getDb();
-    const summary = getDashboardSummary(db, { branchId, fromDate, toDate, limit });
+    const summary = getDashboardSummary(db, { branchId, companyCode, fromDate, toDate, limit });
     return jsonOk(summary);
   } catch (err) {
     return jsonError(err, 500);

@@ -1190,15 +1190,19 @@ export function authenticateUser(
 
 export function getDashboardSummary(
   db: DatabaseSync,
-  filters: { branchId?: number | null; fromDate: string; toDate: string; limit?: number }
+  filters: { branchId?: number | null; companyCode?: string; fromDate: string; toDate: string; limit?: number }
 ): DashboardSummary {
-  const { branchId = null, fromDate, toDate, limit = 15 } = filters;
+  const { branchId = null, companyCode, fromDate, toDate, limit = 15 } = filters;
+  const cleanCompany = companyCode ? companyCode.trim().toUpperCase() : '';
 
   const whereParts = ['i.invoice_date >= ?', 'i.invoice_date <= ?'];
   const params: Array<string | number> = [fromDate, toDate];
   if (branchId) {
     whereParts.push('i.branch_id = ?');
     params.push(branchId);
+  } else if (cleanCompany) {
+    whereParts.push('i.branch_id IN (SELECT id FROM branches WHERE UPPER(company_code) = ?)');
+    params.push(cleanCompany);
   }
   const whereClause = whereParts.join(' AND ');
 
@@ -1229,10 +1233,28 @@ export function getDashboardSummary(
 
   const pendingSql = branchId
     ? `SELECT COUNT(*) AS cnt FROM invoices WHERE branch_id = ? AND fbr_status IN ('PENDING', 'FAILED')`
+    : cleanCompany
+    ? `SELECT COUNT(*) AS cnt FROM invoices WHERE branch_id IN (SELECT id FROM branches WHERE UPPER(company_code) = ?) AND fbr_status IN ('PENDING', 'FAILED')`
     : `SELECT COUNT(*) AS cnt FROM invoices WHERE fbr_status IN ('PENDING', 'FAILED')`;
   const pendingRow = (
-    branchId ? db.prepare(pendingSql).get(branchId) : db.prepare(pendingSql).get()
+    branchId
+      ? db.prepare(pendingSql).get(branchId)
+      : cleanCompany
+      ? db.prepare(pendingSql).get(cleanCompany)
+      : db.prepare(pendingSql).get()
   ) as { cnt: number };
+
+  const branchCond = branchId
+    ? 'AND b.id = ?'
+    : cleanCompany
+    ? 'AND UPPER(b.company_code) = ?'
+    : '';
+  const branchParams: Array<string | number> = [fromDate, toDate, fromDate, toDate];
+  if (branchId) {
+    branchParams.push(branchId);
+  } else if (cleanCompany) {
+    branchParams.push(cleanCompany);
+  }
 
   const branchBreakdown = db
     .prepare(
@@ -1247,11 +1269,11 @@ export function getDashboardSummary(
          COUNT(CASE WHEN i.fbr_status IN ('PENDING', 'FAILED') THEN 1 END) AS fbr_pending
        FROM branches b
        LEFT JOIN invoices i ON i.branch_id = b.id
-       WHERE b.is_active = 1 ${branchId ? 'AND b.id = ?' : ''}
+       WHERE b.is_active = 1 ${branchCond}
        GROUP BY b.id, b.name, b.display_name
        ORDER BY total_sale DESC, b.id ASC`
     )
-    .all(...(branchId ? [fromDate, toDate, fromDate, toDate, branchId] : [fromDate, toDate, fromDate, toDate])) as Array<{
+    .all(...branchParams) as Array<{
       branch_id: number;
       branch_name: string;
       display_name: string;
@@ -1369,6 +1391,10 @@ export function getDashboardSummary(
   const heldRow = (
     branchId
       ? db.prepare('SELECT COUNT(*) AS cnt FROM held_carts WHERE branch_id = ?').get(branchId)
+      : cleanCompany
+      ? db
+          .prepare('SELECT COUNT(*) AS cnt FROM held_carts WHERE branch_id IN (SELECT id FROM branches WHERE UPPER(company_code) = ?)')
+          .get(cleanCompany)
       : db.prepare('SELECT COUNT(*) AS cnt FROM held_carts').get()
   ) as { cnt: number };
 
@@ -1706,8 +1732,12 @@ export interface CreateSaleInput {
   cashAmount?: number;
   cardAmount?: number;
   bankAmount?: number;
+  splitCash?: number;
+  splitCard?: number;
+  splitBank?: number;
   tenderedAmount?: number;
   invoiceDiscount?: number;
+  discountTotal?: number;
   notes?: string;
   heldCartId?: number | null;
   simulateFbrOffline?: boolean;
@@ -1715,6 +1745,7 @@ export interface CreateSaleInput {
     productId: number;
     quantity: number;
     unitPrice?: number;
+    taxRate?: number;
     discountAmount?: number;
   }>;
 }
@@ -1815,7 +1846,8 @@ export async function createSale(db: DatabaseSync, input: CreateSaleInput): Prom
       const gross = roundMoney(unitPrice * reqItem.quantity);
       const discountAmt = roundMoney(Math.max(0, Math.min(gross, reqItem.discountAmount ?? 0)));
       const netSale = roundMoney(gross - discountAmt);
-      const taxCharged = roundMoney((netSale * product.tax_rate) / 100);
+      const effectiveTaxRate = reqItem.taxRate !== undefined ? Number(reqItem.taxRate) : product.tax_rate;
+      const taxCharged = roundMoney((netSale * effectiveTaxRate) / 100);
       const lineTotal = roundMoney(netSale + taxCharged);
 
       subtotal = roundMoney(subtotal + gross);
@@ -1829,14 +1861,14 @@ export async function createSale(db: DatabaseSync, input: CreateSaleInput): Prom
         quantity: reqItem.quantity,
         unitPrice,
         discountAmount: discountAmt,
-        taxRate: product.tax_rate,
+        taxRate: effectiveTaxRate,
         taxCharged,
         lineTotal,
         lineNetSubtotal: netSale,
       });
     }
 
-    const extraDiscount = roundMoney(Math.max(0, input.invoiceDiscount ?? 0));
+    const extraDiscount = roundMoney(Math.max(0, input.invoiceDiscount ?? input.discountTotal ?? 0));
     const discountTotal = roundMoney(itemDiscountSum + extraDiscount);
     const totalAmount = roundMoney(Math.max(0, subtotal - discountTotal + taxTotal));
 
@@ -1857,9 +1889,9 @@ export async function createSale(db: DatabaseSync, input: CreateSaleInput): Prom
       bankAmount = totalAmount;
       tenderedAmount = totalAmount;
     } else {
-      cashAmount = roundMoney(Math.max(0, input.cashAmount ?? 0));
-      cardAmount = roundMoney(Math.max(0, input.cardAmount ?? 0));
-      bankAmount = roundMoney(Math.max(0, input.bankAmount ?? 0));
+      cashAmount = roundMoney(Math.max(0, input.cashAmount ?? input.splitCash ?? 0));
+      cardAmount = roundMoney(Math.max(0, input.cardAmount ?? input.splitCard ?? 0));
+      bankAmount = roundMoney(Math.max(0, input.bankAmount ?? input.splitBank ?? 0));
       const paid = roundMoney(cashAmount + cardAmount + bankAmount);
       if (paid < totalAmount) {
         cashAmount = roundMoney(cashAmount + (totalAmount - paid));
@@ -2191,7 +2223,11 @@ export function holdCart(
     .get(Number(res.lastInsertRowid)) as unknown as HeldCartRecord;
 }
 
-export function listHeldCarts(db: DatabaseSync, branchId?: number | null): HeldCartRecord[] {
+export function listHeldCarts(
+  db: DatabaseSync,
+  branchId?: number | null,
+  companyCode?: string
+): HeldCartRecord[] {
   if (branchId) {
     return db
       .prepare(
@@ -2202,6 +2238,18 @@ export function listHeldCarts(db: DatabaseSync, branchId?: number | null): HeldC
          ORDER BY h.created_at DESC, h.id DESC`
       )
       .all(branchId) as unknown as HeldCartRecord[];
+  }
+  const cleanCompany = companyCode ? companyCode.trim().toUpperCase() : '';
+  if (cleanCompany) {
+    return db
+      .prepare(
+        `SELECT h.*, b.display_name AS branch_display_name
+         FROM held_carts h
+         JOIN branches b ON b.id = h.branch_id
+         WHERE UPPER(b.company_code) = ?
+         ORDER BY h.created_at DESC, h.id DESC`
+      )
+      .all(cleanCompany) as unknown as HeldCartRecord[];
   }
   return db
     .prepare(

@@ -53,6 +53,7 @@ export function SalesReturnModal() {
     branches,
     activeBranchId,
     activeUser,
+    isSuperAdmin,
     settings,
     closeSalesReturnModal,
     selectedInvoiceNoForReturn,
@@ -150,6 +151,13 @@ export function SalesReturnModal() {
           return;
         }
 
+        if (!isSuperAdmin && branches.length > 0 && !branches.some((b) => b.id === data.invoice!.branch_id)) {
+          setOriginalInvoice(null);
+          setReturnItems([]);
+          showToast('This invoice belongs to another company/branch.', 'error');
+          return;
+        }
+
         const inv = data.invoice;
         setOriginalInvoice(inv);
         setBarcodeInput(inv.invoice_no);
@@ -181,7 +189,7 @@ export function SalesReturnModal() {
         setLoadingLookup(false);
       }
     },
-    [showToast]
+    [showToast, isSuperAdmin, branches]
   );
 
   // Auto-load if passed via context
