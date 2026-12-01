@@ -17,6 +17,7 @@ import {
   saveUserRights,
   systemFactoryReset,
   updateBusinessSettings,
+  updateTerminalFbrConfig,
   updateUser,
 } from '../../../lib/pos-service.ts';
 import type { BusinessSettings, CompanyTenant, FbrMode, UserRole } from '../../../lib/types.ts';
@@ -84,6 +85,18 @@ export async function POST(req: NextRequest) {
             password?: string;
           };
         }
+      | {
+          action: 'terminal_fbr';
+          data: {
+            terminalId: number;
+            fbrPosId: string;
+            fbrToken: string;
+            fbrMode: FbrMode;
+            requestingRole?: string;
+            requestingUser?: string;
+            requestingCompany?: string;
+          };
+        }
       | { action: 'save_user_rights'; data: { user_id: number; permissions: Record<string, boolean> } }
       | { action: 'delete_company'; data: { id?: number; code?: string; company_code?: string; requestingRole?: string; requestingUser?: string } }
       | { action: 'delete_branch'; data: { id: number; requestingRole?: string; requestingUser?: string } }
@@ -120,6 +133,10 @@ export async function POST(req: NextRequest) {
         }
       }
       const res = saveBranchAndTerminal(db, body.data);
+      return jsonOk(res);
+    }
+    if (body.action === 'terminal_fbr') {
+      const res = updateTerminalFbrConfig(db, body.data);
       return jsonOk(res);
     }
     if (body.action === 'delete_branch') {

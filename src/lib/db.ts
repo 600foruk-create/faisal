@@ -197,6 +197,9 @@ export function initDatabase(db: DatabaseSync, options?: { seed?: boolean }): Da
   try {
     db.exec("ALTER TABLE customers ADD COLUMN address TEXT NOT NULL DEFAULT ''");
   } catch {}
+  try {
+    db.exec("ALTER TABLE products ADD COLUMN hs_code TEXT NOT NULL DEFAULT '3917.2390'");
+  } catch {}
   if (options?.seed !== false) {
     seedInitialData(db);
   }

@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Printer, Undo2, X } from 'lucide-react';
+import { Printer, RefreshCw, Undo2, X } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
 import type { InvoiceDetail } from '@/lib/types';
+import { FbrReceiptStamp } from './FbrReceiptStamp';
 import { usePosContext } from './PosContext';
 
 interface InvoiceModalProps {
@@ -13,11 +14,33 @@ interface InvoiceModalProps {
   onSynced?: () => void;
 }
 
-export function InvoiceModal({ invoiceId, onClose }: InvoiceModalProps) {
+export function InvoiceModal({ invoiceId, onClose, onSynced }: InvoiceModalProps) {
   const { settings } = usePosContext();
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
   const [loading, setLoading] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState('');
+
+  const handleRetryFbr = async () => {
+    if (!invoice) return;
+    setRetrying(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/invoices/${encodeURIComponent(String(invoice.id))}`, {
+        method: 'POST',
+      });
+      const data = (await res.json()) as { invoice?: InvoiceDetail; error?: string };
+      if (!res.ok || !data.invoice) {
+        throw new Error(data.error || 'Failed to submit invoice to FBR');
+      }
+      setInvoice(data.invoice);
+      onSynced?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error retrying FBR submission');
+    } finally {
+      setRetrying(false);
+    }
+  };
 
   useEffect(() => {
     if (!invoiceId) {
@@ -220,6 +243,8 @@ export function InvoiceModal({ invoiceId, onClose }: InvoiceModalProps) {
                 </span>
               </div>
 
+              <FbrReceiptStamp invoice={invoice} />
+
               {settings.receipt_footer && (
                 <p className="mt-3 text-center text-[11px] text-slate-500">
                   {settings.receipt_footer}
@@ -240,6 +265,17 @@ export function InvoiceModal({ invoiceId, onClose }: InvoiceModalProps) {
                     <Undo2 className="h-3.5 w-3.5" />
                     Process Return
                   </Link>
+                )}
+                {invoice.fbr_status !== 'SUBMITTED' && (
+                  <button
+                    type="button"
+                    disabled={retrying}
+                    onClick={() => void handleRetryFbr()}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-teal-800 disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${retrying ? 'animate-spin' : ''}`} />
+                    <span>{retrying ? 'Posting to FBR...' : 'Post / Retry FBR'}</span>
+                  </button>
                 )}
               </div>
 

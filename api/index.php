@@ -282,6 +282,18 @@ try {
         json_out(mysql_sync_pending_fbr_invoices($pdo, $branchId));
     }
 
+    if ($route === 'fbr/test' && $method === 'POST') {
+        $body = read_json_body();
+        $mode = strtoupper(trim((string)($body['mode'] ?? 'MOCK')));
+        if (!in_array($mode, ['MOCK', 'SANDBOX', 'PRODUCTION'], true)) {
+            $mode = 'MOCK';
+        }
+        $posId = (string)($body['posId'] ?? '');
+        $token = (string)($body['token'] ?? '');
+        $sendSample = !empty($body['sendSampleSandboxInvoice']);
+        json_out(test_fbr_connection($mode, $posId, $token, $sendSample));
+    }
+
     if ($route === 'returns') {
         if ($method === 'GET') {
             $res = mysql_get_sales_register($pdo, [
@@ -390,6 +402,9 @@ try {
             }
             if ($action === 'branch_terminal') {
                 json_out(mysql_save_branch_and_terminal($pdo, $data));
+            }
+            if ($action === 'terminal_fbr') {
+                json_out(mysql_update_terminal_fbr($pdo, $data));
             }
             if ($action === 'delete_branch') {
                 $id = (int)($data['id'] ?? 0);

@@ -33,6 +33,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePosContext } from './PosContext';
+import { FbrReceiptStamp } from './FbrReceiptStamp';
 import { PaymentModeBadge } from './PaymentModeBadge';
 import { formatCurrency, getDateRangeForPreset } from '@/lib/format';
 import type { InvoiceDetail, InvoiceRecord, PaymentMode } from '@/lib/types';
@@ -253,6 +254,32 @@ export function SalesRegisterModal() {
   // Print Active Receipt / Slip
   const handlePrintSlip = () => {
     window.print();
+  };
+
+  const [retryingFbr, setRetryingFbr] = useState(false);
+
+  const handleRetrySingleFbr = async (invoiceId: number) => {
+    setRetryingFbr(true);
+    try {
+      const res = await fetch(`/api/invoices/${encodeURIComponent(String(invoiceId))}`, {
+        method: 'POST',
+      });
+      const data = (await res.json()) as { invoice?: InvoiceDetail; error?: string };
+      if (!res.ok || !data.invoice) {
+        throw new Error(data.error || 'Failed to post invoice to FBR');
+      }
+      setSelectedDetail(data.invoice);
+      await loadRegister();
+      if (data.invoice.fbr_status === 'SUBMITTED') {
+        showToast(`FBR Certified! Invoice # ${data.invoice.fbr_invoice_no}`, 'success');
+      } else {
+        showToast(data.invoice.fbr_error || 'FBR submission failed/pending', 'error');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'FBR retry failed', 'error');
+    } finally {
+      setRetryingFbr(false);
+    }
   };
 
   // Forward to Sales Return Modal
@@ -1014,22 +1041,23 @@ export function SalesRegisterModal() {
                     )}
                   </div>
 
-                  {/* FBR Fiscal QR Code & USIN Verification */}
-                  <div className="mt-3 flex flex-col items-center justify-center p-2 rounded-xl bg-slate-50 border border-slate-200 text-center">
-                    <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-800">
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                      <span>FBR POS Fiscal Certified USIN</span>
-                    </div>
-                    <p className="mt-1 font-mono text-[9px] text-slate-600 break-all select-all">
-                      {selectedDetail.usin || 'OFFLINE-SYNC-QUEUE'}
-                    </p>
-                    <span className="mt-1 text-[9.5px] text-slate-400">
-                      Status: <strong>{selectedDetail.fbr_status}</strong>
-                    </span>
-                  </div>
+                  {/* FBR Fiscal QR Code & Verification */}
+                  <FbrReceiptStamp invoice={selectedDetail} compact />
 
                   {/* Slip Action Buttons */}
                   <div className="no-print mt-4 flex flex-col gap-2">
+                    {selectedDetail.fbr_status !== 'SUBMITTED' && (
+                      <button
+                        type="button"
+                        disabled={retryingFbr}
+                        onClick={() => void handleRetrySingleFbr(selectedDetail.id)}
+                        className="flex h-9 cursor-pointer items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-xs font-bold text-white shadow-xs hover:bg-teal-800 disabled:opacity-50 transition"
+                      >
+                        <RefreshCw className={`h-4 w-4 ${retryingFbr ? 'animate-spin' : ''}`} />
+                        <span>{retryingFbr ? 'Submitting to FBR...' : 'Post / Retry to FBR'}</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={handlePrintSlip}

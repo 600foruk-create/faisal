@@ -7,6 +7,8 @@ import {
   Check,
   CheckCircle2,
   Edit,
+  Eye,
+  EyeOff,
   FileText,
   KeyRound,
   Lock,
@@ -32,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePosContext } from './PosContext';
+import { FbrCredentialsPanel } from './FbrCredentialsPanel';
 import type { Branch, FbrMode, PosTerminal } from '@/lib/types';
 
 type BranchesTab = 'branches' | 'terminals' | 'licensing';
@@ -101,11 +104,17 @@ export function BranchesCountersModal() {
   const [branchToDelete, setBranchToDelete] = useState<Branch | null>(null);
   const [deletingBranch, setDeletingBranch] = useState(false);
 
+  // Dedicated FBR Credentials Modal
+  const [fbrModalTerminalId, setFbrModalTerminalId] = useState<number | null>(null);
+  const [showDrawerToken, setShowDrawerToken] = useState(false);
+
   // Keyboard shortcut: ESC to close
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (branchToDelete) {
+        if (fbrModalTerminalId !== null) {
+          setFbrModalTerminalId(null);
+        } else if (branchToDelete) {
           setBranchToDelete(null);
         } else if (showDrawer) {
           setShowDrawer(false);
@@ -116,7 +125,7 @@ export function BranchesCountersModal() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [closeBranchesCountersModal, showDrawer, branchToDelete]);
+  }, [closeBranchesCountersModal, showDrawer, branchToDelete, fbrModalTerminalId]);
 
   const showToast = useCallback((text: string, type: 'success' | 'error' = 'success') => {
     setToastMessage({ text, type });
@@ -745,13 +754,14 @@ export function BranchesCountersModal() {
                         <th className="px-3 py-2.5 text-center">FBR POS ID</th>
                         <th className="px-3 py-2.5 text-center">Fiscal Mode</th>
                         <th className="px-3 py-2.5 text-center">Status</th>
+                        <th className="px-3 py-2.5 text-center">FBR Setup</th>
                       </tr>
                     </thead>
 
                     <tbody className="divide-y divide-slate-100">
                       {filteredTerminals.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                          <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
                             <Terminal className="mx-auto h-7 w-7 text-slate-300 mb-2" />
                             <p className="text-xs font-bold text-slate-600">No POS counters match the selected company or search</p>
                           </td>
@@ -797,6 +807,16 @@ export function BranchesCountersModal() {
                                 <Check className="h-3 w-3" />
                                 <span>Active Counter</span>
                               </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-center">
+                              <button
+                                type="button"
+                                onClick={() => setFbrModalTerminalId(t.id)}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-800 hover:bg-teal-100 transition"
+                              >
+                                <KeyRound className="h-3 w-3" />
+                                <span>POSID / Token</span>
+                              </button>
                             </td>
                           </tr>
                         );
@@ -1059,7 +1079,7 @@ export function BranchesCountersModal() {
                     </label>
                     <input
                       type="text"
-                      disabled={!isSuperAdmin}
+                      disabled={!isSuperAdmin && !editingBranchId}
                       value={tPosId}
                       onChange={(e) => setTPosId(e.target.value)}
                       placeholder="104523"
@@ -1072,7 +1092,7 @@ export function BranchesCountersModal() {
                       Fiscal Integration Mode
                     </label>
                     <select
-                      disabled={!isSuperAdmin}
+                      disabled={!isSuperAdmin && !editingBranchId}
                       value={tMode}
                       onChange={(e) => setTMode(e.target.value as FbrMode)}
                       className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-sky-500 focus:outline-hidden disabled:bg-slate-100"
@@ -1085,16 +1105,24 @@ export function BranchesCountersModal() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    FBR Bearer Authentication Token
+                  <label className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-700">
+                    <span>FBR Bearer Authentication Token</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowDrawerToken((prev) => !prev)}
+                      className="inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold text-teal-700 hover:text-teal-900"
+                    >
+                      {showDrawerToken ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                      <span>{showDrawerToken ? 'Hide' : 'Show'}</span>
+                    </button>
                   </label>
                   <input
-                    type="password"
-                    disabled={!isSuperAdmin}
+                    type={showDrawerToken ? 'text' : 'password'}
+                    disabled={!isSuperAdmin && !editingBranchId}
                     value={tToken}
                     onChange={(e) => setTToken(e.target.value)}
-                    placeholder="MOCK-TOKEN-XXXXXX"
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-sky-500 focus:outline-hidden disabled:bg-slate-100"
+                    placeholder="Paste Sandbox or Production Bearer Token..."
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 focus:border-sky-500 focus:outline-hidden disabled:bg-slate-100"
                   />
                 </div>
               </div>
@@ -1182,6 +1210,43 @@ export function BranchesCountersModal() {
                   <span>{deletingBranch ? 'Deleting...' : 'Yes, Delete Branch'}</span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* FBR POSID & SANDBOX/LIVE TOKEN SETUP MODAL                                */}
+      {/* ========================================================================= */}
+      {fbrModalTerminalId !== null && (
+        <div className="fixed inset-0 z-70 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
+          <div className="w-full max-w-2xl overflow-hidden rounded-2xl bg-slate-50 shadow-2xl border border-slate-300">
+            <div className="flex items-center justify-between bg-[#0f243e] px-4 py-3 text-white">
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck className="h-5 w-5 text-emerald-400" />
+                <div>
+                  <h3 className="text-sm font-bold">Configure FBR POSID &amp; Bearer Token</h3>
+                  <p className="text-[11px] text-slate-300">
+                    FBR IMS Retail Integration Credentials &amp; Live Gateway Test
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFbrModalTerminalId(null)}
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-4">
+              <FbrCredentialsPanel
+                initialTerminalId={fbrModalTerminalId}
+                compact
+                onSaved={() => {
+                  showToast('FBR POSID & Token updated successfully!', 'success');
+                }}
+              />
             </div>
           </div>
         </div>

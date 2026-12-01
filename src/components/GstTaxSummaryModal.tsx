@@ -94,6 +94,7 @@ export function GstTaxSummaryModal() {
   // Report Data
   const [reportData, setReportData] = useState<ReportsPayload | null>(null);
   const [loading, setLoading] = useState(false);
+  const [syncingFbr, setSyncingFbr] = useState(false);
 
   // Toast State
   const [toastMessage, setToastMessage] = useState<{
@@ -143,6 +144,40 @@ export function GstTaxSummaryModal() {
   useEffect(() => {
     void loadTaxData();
   }, [loadTaxData, refreshNonce]);
+
+  const handleSyncPendingFbr = async () => {
+    setSyncingFbr(true);
+    try {
+      const targetBranch = branchId !== 'ALL' ? Number(branchId) : null;
+      const res = await fetch('/api/fbr/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ branchId: targetBranch }),
+      });
+      const data = (await res.json()) as {
+        attempted?: number;
+        succeeded?: number;
+        failed?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to sync pending invoices');
+      }
+      await loadTaxData();
+      if ((data.attempted ?? 0) === 0) {
+        showToast('All invoices are already synced with FBR!', 'success');
+      } else {
+        showToast(
+          `FBR Sync complete: ${data.succeeded ?? 0} certified, ${data.failed ?? 0} failed (out of ${data.attempted ?? 0}).`,
+          (data.failed ?? 0) > 0 ? 'error' : 'success'
+        );
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'FBR sync error', 'error');
+    } finally {
+      setSyncingFbr(false);
+    }
+  };
 
   // Date Preset Switcher
   const applyPreset = (preset: 'today' | 'yesterday' | 'week' | 'month' | 'all') => {
@@ -1000,78 +1035,106 @@ export function GstTaxSummaryModal() {
                 {/* TAB 3: FBR FISCAL SYNC AUDIT LOGS                                   */}
                 {/* ------------------------------------------------------------------- */}
                 {activeTab === 'fbr_logs' && (
-                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-                    <table className="w-full border-collapse text-left text-xs">
-                      <thead className="sticky top-0 bg-slate-100/95 backdrop-blur-xs text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200">
-                        <tr>
-                          <th className="px-3 py-2.5 text-center w-12">Sr #</th>
-                          <th className="px-3 py-2.5 text-center">Invoice No</th>
-                          <th className="px-3 py-2.5 text-center">FBR USIN Key</th>
-                          <th className="px-3 py-2.5 text-center">FBR POS ID</th>
-                          <th className="px-3 py-2.5 text-center">Fiscal Mode</th>
-                          <th className="px-3 py-2.5 text-center">Certified Time</th>
-                          <th className="px-3 py-2.5 text-center w-28">Sync Status</th>
-                        </tr>
-                      </thead>
+                  <div className="space-y-3">
+                    <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
+                      <div className="text-xs text-slate-600">
+                        <span className="font-bold text-slate-900">FBR IMS Sync Queue &amp; Audit Trail:</span>{' '}
+                        Retry any pending or failed offline invoices directly to FBR.
+                      </div>
+                      <button
+                        type="button"
+                        disabled={syncingFbr}
+                        onClick={() => void handleSyncPendingFbr()}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-teal-800 disabled:opacity-50 transition"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${syncingFbr ? 'animate-spin' : ''}`} />
+                        <span>{syncingFbr ? 'Syncing with FBR...' : 'Sync Pending Bills to FBR'}</span>
+                      </button>
+                    </div>
 
-                      <tbody className="divide-y divide-slate-100">
-                        {filteredFbrLogs.length === 0 ? (
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+                      <table className="w-full border-collapse text-left text-xs">
+                        <thead className="sticky top-0 bg-slate-100/95 backdrop-blur-xs text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200">
                           <tr>
-                            <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
-                              <ShieldCheck className="mx-auto h-7 w-7 text-slate-300 mb-2" />
-                              <p className="text-xs font-bold text-slate-600">No FBR fiscal sync logs</p>
-                              <p className="text-[11px] text-slate-400">
-                                Completed sales invoices with FBR fiscal certification will log here.
-                              </p>
-                            </td>
+                            <th className="px-3 py-2.5 text-center w-12">Sr #</th>
+                            <th className="px-3 py-2.5 text-center">Invoice No</th>
+                            <th className="px-3 py-2.5 text-center">FBR Invoice #</th>
+                            <th className="px-3 py-2.5 text-center">FBR USIN Key</th>
+                            <th className="px-3 py-2.5 text-center">FBR POS ID</th>
+                            <th className="px-3 py-2.5 text-center">Fiscal Mode</th>
+                            <th className="px-3 py-2.5 text-center">Certified Time</th>
+                            <th className="px-3 py-2.5 text-center">Sync Status</th>
                           </tr>
-                        ) : (
-                          filteredFbrLogs.map((log, idx) => (
-                            <tr key={log.id} className="hover:bg-slate-50/80 transition">
-                              <td className="px-3 py-2.5 text-center font-bold text-slate-400 tabular-nums">
-                                {idx + 1}
-                              </td>
-                              <td className="px-3 py-2.5 text-center font-bold text-slate-900 tabular-nums">
-                                {log.invoice_no}
-                              </td>
-                              <td className="px-3 py-2.5 text-center font-mono text-[10px] text-slate-600 select-all">
-                                {log.usin}
-                              </td>
-                              <td className="px-3 py-2.5 text-center font-bold text-slate-700 tabular-nums">
-                                {log.fbr_pos_id}
-                              </td>
-                              <td className="px-3 py-2.5 text-center font-semibold text-slate-600">
-                                {log.mode}
-                              </td>
-                              <td className="px-3 py-2.5 text-center tabular-nums text-slate-600">
-                                {log.created_at}
-                              </td>
-                              <td className="px-3 py-2.5 text-center">
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
-                                    log.success === 1
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : 'bg-amber-100 text-amber-800'
-                                  }`}
-                                >
-                                  {log.success === 1 ? (
-                                    <>
-                                      <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                                      <span>Fiscal Certified</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Clock className="h-3 w-3 text-amber-600" />
-                                      <span>Offline Queued</span>
-                                    </>
-                                  )}
-                                </span>
+                        </thead>
+
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredFbrLogs.length === 0 ? (
+                            <tr>
+                              <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                                <ShieldCheck className="mx-auto h-7 w-7 text-slate-300 mb-2" />
+                                <p className="text-xs font-bold text-slate-600">No FBR fiscal sync logs</p>
+                                <p className="text-[11px] text-slate-400">
+                                  Completed sales invoices with FBR fiscal certification will log here.
+                                </p>
                               </td>
                             </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
+                          ) : (
+                            filteredFbrLogs.map((log, idx) => (
+                              <tr key={log.id} className="hover:bg-slate-50/80 transition">
+                                <td className="px-3 py-2.5 text-center font-bold text-slate-400 tabular-nums">
+                                  {idx + 1}
+                                </td>
+                                <td className="px-3 py-2.5 text-center font-bold text-slate-900 tabular-nums">
+                                  {log.invoice_no}
+                                </td>
+                                <td className="px-3 py-2.5 text-center font-mono text-[10.5px] font-bold text-emerald-700 select-all">
+                                  {log.fbr_invoice_no || '-'}
+                                </td>
+                                <td className="px-3 py-2.5 text-center font-mono text-[10px] text-slate-600 select-all">
+                                  {log.usin}
+                                </td>
+                                <td className="px-3 py-2.5 text-center font-bold text-slate-700 tabular-nums">
+                                  {log.fbr_pos_id}
+                                </td>
+                                <td className="px-3 py-2.5 text-center font-semibold text-slate-600">
+                                  {log.mode}
+                                </td>
+                                <td className="px-3 py-2.5 text-center tabular-nums text-slate-600">
+                                  {log.created_at}
+                                </td>
+                                <td className="px-3 py-2.5 text-center">
+                                  <span
+                                    title={log.error_message || ''}
+                                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                                      log.success === 1
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'bg-amber-100 text-amber-800'
+                                    }`}
+                                  >
+                                    {log.success === 1 ? (
+                                      <>
+                                        <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                                        <span>Fiscal Certified</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Clock className="h-3 w-3 text-amber-600" />
+                                        <span>{log.http_status ? `Failed (${log.http_status})` : 'Offline Queued'}</span>
+                                      </>
+                                    )}
+                                  </span>
+                                  {log.success !== 1 && log.error_message && (
+                                    <div className="mt-0.5 max-w-[200px] truncate text-[9.5px] text-rose-600 mx-auto" title={log.error_message}>
+                                      {log.error_message}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 )}
               </>

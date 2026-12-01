@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 const FBR_ENDPOINTS = [
-    'SANDBOX' => 'https://gw.fbr.gov.pk/di_data/v1/di/postinvoicedata_sb',
-    'PRODUCTION' => 'https://gw.fbr.gov.pk/di_data/v1/di/postinvoicedata',
+    'SANDBOX' => 'https://esp.fbr.gov.pk:8244/FBR/v1/api/Live/PostData',
+    'PRODUCTION' => 'https://gw.fbr.gov.pk/imsp/v1/api/Live/PostData',
 ];
 
 function map_payment_mode_to_fbr(string $mode): int
@@ -22,6 +22,18 @@ function map_payment_mode_to_fbr(string $mode): int
     }
 }
 
+function normalize_pct_code(?string $hsCode): string
+{
+    $digits = preg_replace('/\D/', '', (string)$hsCode);
+    if ($digits === null || $digits === '') {
+        return '39172390';
+    }
+    if (strlen($digits) >= 8) {
+        return substr($digits, 0, 8);
+    }
+    return str_pad($digits, 8, '0', STR_PAD_RIGHT);
+}
+
 function build_fbr_invoice_payload(
     array $invoice,
     array $items,
@@ -29,7 +41,8 @@ function build_fbr_invoice_payload(
     string $buyerPhone = '',
     string $buyerCnic = '',
     string $buyerNtn = '',
-    ?string $refUsin = null
+    ?string $refUsin = null,
+    array $pctCodesByProductId = []
 ): array {
     $isReturn = ($invoice['invoice_type'] ?? 'SALE') === 'RETURN';
     $fbrInvoiceType = $isReturn ? 3 : 1;
@@ -44,6 +57,8 @@ function build_fbr_invoice_payload(
         $netSale = round_money(abs((float)$item['quantity'] * (float)$item['unit_price'] - (float)$item['discount_amount']));
         $tax = round_money(abs((float)$item['tax_charged']));
         $disc = round_money(abs((float)$item['discount_amount']));
+        $prodId = (int)($item['product_id'] ?? 0);
+        $pct = normalize_pct_code($pctCodesByProductId[$prodId] ?? ($item['hs_code'] ?? null));
 
         $totalQty = round_money($totalQty + $qty);
         $totalSaleValue = round_money($totalSaleValue + $netSale);
@@ -53,16 +68,20 @@ function build_fbr_invoice_payload(
             'ItemCode' => (string)$item['sku'],
             'ItemName' => (string)$item['item_name'],
             'Quantity' => $qty,
-            'SaleValue' => $netSale,
+            'PCTCode' => $pct,
             'TaxRate' => (float)$item['tax_rate'],
+            'SaleValue' => $netSale,
+            'TotalAmount' => round_money($netSale + $tax),
             'TaxCharged' => $tax,
             'Discount' => $disc,
-            'TotalAmount' => round_money($netSale + $tax),
+            'FurtherTax' => 0,
             'InvoiceType' => $fbrInvoiceType,
+            'RefUSIN' => $refUsin,
         ];
     }
 
-    $numericPosId = preg_match('/^\d+$/', $posId) ? (int)$posId : $posId;
+    $trimmedPosId = trim($posId);
+    $numericPosId = preg_match('/^\d+$/', $trimmedPosId) ? (int)$trimmedPosId : $trimmedPosId;
 
     return [
         'InvoiceNumber' => '',
@@ -88,25 +107,41 @@ function build_fbr_invoice_payload(
 
 function build_fbr_qr_payload(array $invoice): string
 {
-    $fbrNo = $invoice['fbr_invoice_no'] ?? null;
+    $fbrNo = trim((string)($invoice['fbr_invoice_no'] ?? ''));
+    if ($fbrNo !== '') {
+        return $fbrNo;
+    }
+
     $posId = $invoice['fbr_pos_id'] ?? '';
     $usin = (string)$invoice['usin'];
     $invoiceNo = (string)$invoice['invoice_no'];
     $total = round_money((float)$invoice['total_amount']);
-    $dateTime = (string)$invoice['created_at'];
-
-    if ($fbrNo) {
-        return json_encode([
-            'FBRInvoiceNumber' => $fbrNo,
-            'POSID' => $posId,
-            'USIN' => $usin,
-            'InvoiceNo' => $invoiceNo,
-            'Total' => $total,
-            'DateTime' => $dateTime,
-        ], JSON_UNESCAPED_SLASHES) ?: '';
-    }
 
     return "PENDING_FBR|POSID={$posId}|USIN={$usin}|INV={$invoiceNo}|TOTAL={$total}";
+}
+
+function extract_fbr_error_message(array $parsed, int $httpCode): string
+{
+    if (!empty($parsed['Errors'])) {
+        if (is_string($parsed['Errors']) && trim($parsed['Errors']) !== '') {
+            return trim($parsed['Errors']);
+        }
+        if (is_array($parsed['Errors'])) {
+            return implode('; ', array_map(static function ($e): string {
+                return is_string($e) ? $e : (string)json_encode($e);
+            }, $parsed['Errors']));
+        }
+    }
+    if (is_string($parsed['Response'] ?? null) && trim($parsed['Response']) !== '') {
+        return trim($parsed['Response']);
+    }
+    if (is_string($parsed['Message'] ?? null) && trim($parsed['Message']) !== '') {
+        return trim($parsed['Message']);
+    }
+    if (is_string($parsed['message'] ?? null) && trim($parsed['message']) !== '') {
+        return trim($parsed['message']);
+    }
+    return "FBR returned HTTP {$httpCode}";
 }
 
 function dispatch_to_fbr(string $mode, string $token, array $payload, bool $simulateOffline = false): array
@@ -183,7 +218,7 @@ function dispatch_to_fbr(string $mode, string $token, array $payload, bool $simu
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 10,
+        CURLOPT_TIMEOUT => 15,
         CURLOPT_HTTPHEADER => [
             'Authorization: Bearer ' . trim($token),
             'Content-Type: application/json',
@@ -215,7 +250,7 @@ function dispatch_to_fbr(string $mode, string $token, array $payload, bool $simu
     $invNo = isset($parsed['InvoiceNumber']) && is_string($parsed['InvoiceNumber']) && trim($parsed['InvoiceNumber']) !== ''
         ? trim($parsed['InvoiceNumber'])
         : null;
-    $code = isset($parsed['Code']) ? (string)$parsed['Code'] : '';
+    $code = isset($parsed['Code']) ? trim((string)$parsed['Code']) : '';
 
     if ($httpCode >= 200 && $httpCode < 300 && $invNo !== null && ($code === '' || $code === '100')) {
         return [
@@ -228,11 +263,7 @@ function dispatch_to_fbr(string $mode, string $token, array $payload, bool $simu
         ];
     }
 
-    $errMsg = (is_string($parsed['Response'] ?? null) && $parsed['Response'] !== '')
-        ? $parsed['Response']
-        : ((is_string($parsed['Errors'] ?? null) && $parsed['Errors'] !== '')
-            ? $parsed['Errors']
-            : "FBR returned HTTP {$httpCode}");
+    $errMsg = extract_fbr_error_message($parsed, $httpCode);
 
     return [
         'success' => false,
@@ -244,3 +275,168 @@ function dispatch_to_fbr(string $mode, string $token, array $payload, bool $simu
     ];
 }
 
+function test_fbr_connection(string $mode, string $posId, string $token, bool $sendSampleSandboxInvoice = false): array
+{
+    $cleanPosId = trim($posId);
+    $cleanToken = trim($token);
+    $endpoint = $mode === 'MOCK' ? 'LOCAL_MOCK' : (FBR_ENDPOINTS[$mode] ?? '');
+
+    if ($cleanPosId === '') {
+        return [
+            'ok' => false,
+            'mode' => $mode,
+            'endpoint' => $endpoint,
+            'httpStatus' => null,
+            'fbrInvoiceNo' => null,
+            'message' => 'FBR POS ID is required before testing.',
+        ];
+    }
+
+    if ($mode === 'MOCK') {
+        $prefix = substr(preg_replace('/\D/', '', $cleanPosId) ?: '104521', 0, 6);
+        return [
+            'ok' => true,
+            'mode' => $mode,
+            'endpoint' => 'LOCAL_MOCK',
+            'httpStatus' => 200,
+            'fbrInvoiceNo' => $prefix . 'TEST001',
+            'message' => 'Local MOCK mode is active. Invoices will receive simulated FBR numbers.',
+        ];
+    }
+
+    if ($endpoint === '') {
+        return [
+            'ok' => false,
+            'mode' => $mode,
+            'endpoint' => '',
+            'httpStatus' => 400,
+            'fbrInvoiceNo' => null,
+            'message' => "Unsupported FBR mode: {$mode}",
+        ];
+    }
+
+    if ($cleanToken === '') {
+        return [
+            'ok' => false,
+            'mode' => $mode,
+            'endpoint' => $endpoint,
+            'httpStatus' => 401,
+            'fbrInvoiceNo' => null,
+            'message' => "FBR {$mode} Bearer Token is required.",
+        ];
+    }
+
+    if ($mode === 'SANDBOX' && $sendSampleSandboxInvoice) {
+        $numericPosId = preg_match('/^\d+$/', $cleanPosId) ? (int)$cleanPosId : $cleanPosId;
+        $samplePayload = [
+            'InvoiceNumber' => '',
+            'POSID' => $numericPosId,
+            'USIN' => 'TEST-' . $cleanPosId . '-' . time(),
+            'DateTime' => date('Y-m-d H:i:s'),
+            'BuyerNTN' => '',
+            'BuyerCNIC' => '',
+            'BuyerName' => 'Walk-In Sandbox Test',
+            'BuyerPhoneNumber' => '',
+            'TotalBillAmount' => 118,
+            'TotalQuantity' => 1,
+            'TotalSaleValue' => 100,
+            'TotalTaxCharged' => 18,
+            'Discount' => 0,
+            'FurtherTax' => 0,
+            'PaymentMode' => 1,
+            'InvoiceType' => 1,
+            'RefUSIN' => null,
+            'Items' => [
+                [
+                    'ItemCode' => 'TEST-001',
+                    'ItemName' => 'Sandbox Connectivity Test Item',
+                    'Quantity' => 1,
+                    'PCTCode' => '39172390',
+                    'TaxRate' => 18,
+                    'SaleValue' => 100,
+                    'TotalAmount' => 118,
+                    'TaxCharged' => 18,
+                    'Discount' => 0,
+                    'FurtherTax' => 0,
+                    'InvoiceType' => 1,
+                    'RefUSIN' => null,
+                ],
+            ],
+        ];
+        $res = dispatch_to_fbr($mode, $cleanToken, $samplePayload, false);
+        return [
+            'ok' => (bool)$res['success'],
+            'mode' => $mode,
+            'endpoint' => $endpoint,
+            'httpStatus' => $res['httpStatus'],
+            'fbrInvoiceNo' => $res['fbrInvoiceNo'],
+            'message' => $res['success']
+                ? 'Sandbox Connected! FBR issued test Invoice # ' . $res['fbrInvoiceNo']
+                : 'Sandbox responded (HTTP ' . ($res['httpStatus'] ?? 'ERR') . '): ' . ($res['errorMessage'] ?? 'Connection failed'),
+            'rawResponse' => $res['responsePayload'],
+        ];
+    }
+
+    if (!function_exists('curl_init')) {
+        return [
+            'ok' => false,
+            'mode' => $mode,
+            'endpoint' => $endpoint,
+            'httpStatus' => null,
+            'fbrInvoiceNo' => null,
+            'message' => 'PHP cURL extension is required for live FBR requests.',
+        ];
+    }
+
+    $ch = curl_init($endpoint);
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 12,
+        CURLOPT_HTTPHEADER => [
+            'Authorization: Bearer ' . $cleanToken,
+            'Content-Type: application/json',
+        ],
+        CURLOPT_POSTFIELDS => '{}',
+    ]);
+    $raw = curl_exec($ch);
+    $curlErr = curl_error($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($raw === false) {
+        return [
+            'ok' => false,
+            'mode' => $mode,
+            'endpoint' => $endpoint,
+            'httpStatus' => null,
+            'fbrInvoiceNo' => null,
+            'message' => "Cannot reach FBR {$mode} Gateway: " . ($curlErr !== '' ? $curlErr : 'Network error'),
+        ];
+    }
+
+    if ($httpCode === 401 || $httpCode === 403) {
+        return [
+            'ok' => false,
+            'mode' => $mode,
+            'endpoint' => $endpoint,
+            'httpStatus' => $httpCode,
+            'fbrInvoiceNo' => null,
+            'message' => "FBR Gateway reached, but Bearer Token was rejected (HTTP {$httpCode}). Check your token.",
+            'rawResponse' => (string)$raw,
+        ];
+    }
+
+    $ok = ($httpCode >= 200 && $httpCode < 500);
+    return [
+        'ok' => $ok,
+        'mode' => $mode,
+        'endpoint' => $endpoint,
+        'httpStatus' => $httpCode,
+        'fbrInvoiceNo' => null,
+        'message' => $ok
+            ? "FBR {$mode} Gateway reachable & token accepted (HTTP {$httpCode})."
+            : "FBR {$mode} Gateway returned server error (HTTP {$httpCode}).",
+        'rawResponse' => (string)$raw,
+    ];
+}

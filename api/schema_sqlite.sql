@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS products (
   name TEXT NOT NULL,
   category TEXT NOT NULL DEFAULT 'General',
   unit TEXT NOT NULL DEFAULT 'Pcs',
+  hs_code TEXT NOT NULL DEFAULT '3917.2390',
   sale_price REAL NOT NULL,
   cost_price REAL NOT NULL DEFAULT 0,
   tax_rate REAL NOT NULL DEFAULT 18,

@@ -26,15 +26,26 @@ import {
   X,
 } from 'lucide-react';
 import { usePosContext } from './PosContext';
+import { FbrCredentialsPanel } from './FbrCredentialsPanel';
 
 export function SystemSettingsModal() {
   const {
     settings,
     companies,
     branches,
+    terminals,
+    activeBranchId,
     closeSystemSettingsModal,
     reloadContext,
   } = usePosContext();
+
+  const activeTerminal = useMemo(() => {
+    if (activeBranchId) {
+      const byBranch = terminals.find((t) => t.branch_id === activeBranchId);
+      if (byBranch) return byBranch;
+    }
+    return terminals[0];
+  }, [terminals, activeBranchId]);
 
   // Multi-Tenant Companies List
   const tenantCompanies = useMemo(() => {
@@ -261,8 +272,16 @@ export function SystemSettingsModal() {
               <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
                 {branches.length} Physical Branches Active
               </span>
-              <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800 border border-blue-200">
-                FBR Fiscal Mode: ONLINE
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-bold border ${
+                  activeTerminal?.fbr_mode === 'PRODUCTION'
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                    : activeTerminal?.fbr_mode === 'SANDBOX'
+                    ? 'bg-sky-100 text-sky-800 border-sky-200'
+                    : 'bg-amber-100 text-amber-800 border-amber-200'
+                }`}
+              >
+                FBR Mode: {activeTerminal?.fbr_mode || 'MOCK'} • POS-{activeTerminal?.fbr_pos_id || '104521'}
               </span>
             </div>
           </div>
@@ -558,6 +577,9 @@ export function SystemSettingsModal() {
                 </div>
               </div>
             </div>
+
+            {/* Card 5: Dedicated FBR POS (IMS) Credentials & Sandbox/Live Setup */}
+            <FbrCredentialsPanel />
 
             {/* Bottom Save Action Card */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">

@@ -513,7 +513,7 @@ export function getProducts(
 
   if (branchId) {
     const sql = `
-      SELECT p.id, p.sku, p.barcode, p.name, p.category, p.unit,
+      SELECT p.id, p.sku, p.barcode, p.name, p.category, p.unit, p.hs_code,
              p.sale_price, p.cost_price, p.tax_rate, p.is_active,
              COALESCE(bi.stock_qty, 0) AS stock_qty
       FROM products p
@@ -540,7 +540,7 @@ export function getProducts(
   }
 
   const sql = `
-    SELECT p.id, p.sku, p.barcode, p.name, p.category, p.unit,
+    SELECT p.id, p.sku, p.barcode, p.name, p.category, p.unit, p.hs_code,
            p.sale_price, p.cost_price, p.tax_rate, p.is_active,
            COALESCE(SUM(bi.stock_qty), 0) AS stock_qty
     FROM products p
@@ -597,10 +597,11 @@ export function saveProduct(
 
   return withTransaction(db, () => {
     let productId = input.id;
+    const hsCode = (input.hs_code ?? '').trim() || '3917.2390';
     if (productId) {
       db.prepare(
         `UPDATE products
-         SET sku = ?, barcode = ?, name = ?, category = ?, unit = ?,
+         SET sku = ?, barcode = ?, name = ?, category = ?, unit = ?, hs_code = ?,
              sale_price = ?, cost_price = ?, tax_rate = ?, is_active = ?
          WHERE id = ?`
       ).run(
@@ -609,6 +610,7 @@ export function saveProduct(
         input.name.trim(),
         cat,
         input.unit.trim() || 'Pcs',
+        hsCode,
         roundMoney(input.sale_price),
         roundMoney(input.cost_price ?? 0),
         roundMoney(input.tax_rate),
@@ -618,8 +620,8 @@ export function saveProduct(
     } else {
       const res = db
         .prepare(
-          `INSERT INTO products (sku, barcode, name, category, unit, sale_price, cost_price, tax_rate, is_active, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+          `INSERT INTO products (sku, barcode, name, category, unit, hs_code, sale_price, cost_price, tax_rate, is_active, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
         )
         .run(
           input.sku.trim(),
@@ -627,6 +629,7 @@ export function saveProduct(
           input.name.trim(),
           cat,
           input.unit.trim() || 'Pcs',
+          hsCode,
           roundMoney(input.sale_price),
           roundMoney(input.cost_price ?? 0),
           roundMoney(input.tax_rate),
@@ -1587,6 +1590,22 @@ export async function submitInvoiceToFbr(
     refUsin = orig?.usin ?? null;
   }
 
+  const pctCodesByProductId: Record<number, string> = {};
+  try {
+    const productIds = Array.from(new Set(detail.items.map((i) => i.product_id).filter(Boolean)));
+    if (productIds.length > 0) {
+      const placeholders = productIds.map(() => '?').join(',');
+      const prodRows = db
+        .prepare(`SELECT id, hs_code FROM products WHERE id IN (${placeholders})`)
+        .all(...productIds) as Array<{ id: number; hs_code?: string }>;
+      for (const p of prodRows) {
+        if (p.hs_code) pctCodesByProductId[p.id] = p.hs_code;
+      }
+    }
+  } catch {
+    // fallback to default PCT code if column missing
+  }
+
   const payload = buildFbrInvoicePayload({
     invoice: detail,
     items: detail.items,
@@ -1595,6 +1614,7 @@ export async function submitInvoiceToFbr(
     buyerCnic: customer?.cnic ?? '',
     buyerNtn: customer?.ntn ?? '',
     refUsin,
+    pctCodesByProductId,
   });
 
   const result = await dispatchToFbr({
@@ -2567,6 +2587,55 @@ export function saveBranchAndTerminal(
 
     return getBranchesWithTerminals(db);
   });
+}
+
+export function updateTerminalFbrConfig(
+  db: DatabaseSync,
+  input: {
+    terminalId: number;
+    fbrPosId: string;
+    fbrToken: string;
+    fbrMode: FbrMode;
+    requestingRole?: string;
+    requestingUser?: string;
+    requestingCompany?: string;
+  }
+): { branches: Branch[]; terminals: PosTerminal[] } {
+  const row = db
+    .prepare(
+      `SELECT t.id, b.company_code
+       FROM pos_terminals t
+       JOIN branches b ON b.id = t.branch_id
+       WHERE t.id = ?`
+    )
+    .get(input.terminalId) as { id: number; company_code?: string } | undefined;
+
+  if (!row) {
+    throw new Error('POS Terminal not found');
+  }
+
+  const reqRole = (input.requestingRole || '').toUpperCase();
+  const reqUser = (input.requestingUser || '').toLowerCase();
+  const isSuperAdmin = reqRole === 'SUPER_ADMIN' || reqUser === 'faisal' || reqUser === 'admin';
+  if (!isSuperAdmin && input.requestingCompany) {
+    const targetCompany = (row.company_code || 'SEASTONE').toUpperCase();
+    if (targetCompany !== input.requestingCompany.trim().toUpperCase()) {
+      throw new Error('Unauthorized: You can only update FBR credentials for your own company terminals.');
+    }
+  }
+
+  const cleanPosId = input.fbrPosId.trim();
+  if (!cleanPosId) {
+    throw new Error('FBR POS ID is required.');
+  }
+
+  db.prepare(
+    `UPDATE pos_terminals
+     SET fbr_pos_id = ?, fbr_token = ?, fbr_mode = ?
+     WHERE id = ?`
+  ).run(cleanPosId, input.fbrToken.trim(), input.fbrMode || 'MOCK', input.terminalId);
+
+  return getBranchesWithTerminals(db);
 }
 
 export function deleteBranch(

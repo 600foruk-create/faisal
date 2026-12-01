@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createInMemoryDb } from '../src/lib/db.ts';
+import {
+  buildFbrInvoicePayload,
+  buildFbrQrPayload,
+  FBR_ENDPOINTS,
+  normalizePctCode,
+} from '../src/lib/fbr.ts';
 import { getLocalIsoDate } from '../src/lib/format.ts';
 import {
   authenticateUser,
@@ -39,6 +45,7 @@ import {
   updateCustomer,
   updateProductPrices,
   updateProductTaxRates,
+  updateTerminalFbrConfig,
   updateUser,
 } from '../src/lib/pos-service.ts';
 
@@ -648,6 +655,91 @@ describe('Multi-Branch POS & FBR Integration Service', () => {
     const { branches: afterBranches, terminals: afterTerminals } = getBranchesWithTerminals(db);
     assert.ok(!afterBranches.some((b) => b.id === testBranch.id));
     assert.ok(!afterTerminals.some((t) => t.branch_id === testBranch.id));
+  });
+
+  it('builds FBR IMS payloads with PCTCode, QR payload, and updates terminal credentials safely', async () => {
+    assert.equal(FBR_ENDPOINTS.SANDBOX, 'https://esp.fbr.gov.pk:8244/FBR/v1/api/Live/PostData');
+    assert.equal(FBR_ENDPOINTS.PRODUCTION, 'https://gw.fbr.gov.pk/imsp/v1/api/Live/PostData');
+    assert.equal(normalizePctCode('3917.2390'), '39172390');
+    assert.equal(normalizePctCode(''), '39172390');
+
+    const db = createInMemoryDb(true);
+    const { branches, terminals } = getBranchesWithTerminals(db);
+    const mainBranch = branches[0];
+    const mainTerminal = terminals.find((t) => t.branch_id === mainBranch.id)!;
+
+    // Save custom hs_code on product and confirm sale payload + QR
+    const prod = getProducts(db, { branchId: mainBranch.id })[0];
+    const savedProd = saveProduct(db, {
+      id: prod.id,
+      sku: prod.sku,
+      barcode: prod.barcode,
+      name: prod.name,
+      category: prod.category,
+      unit: prod.unit,
+      hs_code: '3917.4000',
+      sale_price: prod.sale_price,
+      cost_price: prod.cost_price,
+      tax_rate: prod.tax_rate,
+    });
+    assert.equal(savedProd.hs_code, '3917.4000');
+
+    const invoice = await createSale(db, {
+      branchId: mainBranch.id,
+      paymentMode: 'CASH',
+      items: [{ productId: savedProd.id, quantity: 1 }],
+    });
+    assert.equal(
+      invoice.fbr_qr_payload,
+      buildFbrQrPayload({
+        fbrInvoiceNo: invoice.fbr_invoice_no,
+        posId: invoice.fbr_pos_id,
+        usin: invoice.usin,
+        invoiceNo: invoice.invoice_no,
+        totalAmount: invoice.total_amount,
+        dateTime: invoice.created_at,
+      })
+    );
+    assert.equal(invoice.fbr_qr_payload, invoice.fbr_invoice_no);
+
+    const payload = buildFbrInvoicePayload({
+      invoice,
+      items: invoice.items,
+      posId: mainTerminal.fbr_pos_id,
+      pctCodesByProductId: { [savedProd.id]: savedProd.hs_code || '3917.2390' },
+    });
+    assert.equal(payload.Items[0].PCTCode, '39174000');
+    assert.equal(payload.Items[0].FurtherTax, 0);
+
+    // Own company admin can update FBR POSID & Sandbox token on own terminal
+    const updated = updateTerminalFbrConfig(db, {
+      terminalId: mainTerminal.id,
+      fbrPosId: '887766',
+      fbrToken: 'SANDBOX-TOKEN-XYZ',
+      fbrMode: 'SANDBOX',
+      requestingRole: 'BRANCH_ADMIN',
+      requestingUser: 'mgr',
+      requestingCompany: 'SEASTONE',
+    });
+    const refreshedTerm = updated.terminals.find((t) => t.id === mainTerminal.id)!;
+    assert.equal(refreshedTerm.fbr_pos_id, '887766');
+    assert.equal(refreshedTerm.fbr_token, 'SANDBOX-TOKEN-XYZ');
+    assert.equal(refreshedTerm.fbr_mode, 'SANDBOX');
+
+    // Cross-company admin is blocked from editing SEASTONE terminal FBR credentials
+    assert.throws(
+      () =>
+        updateTerminalFbrConfig(db, {
+          terminalId: mainTerminal.id,
+          fbrPosId: '111111',
+          fbrToken: 'HIJACK',
+          fbrMode: 'SANDBOX',
+          requestingRole: 'BRANCH_ADMIN',
+          requestingUser: 'other_admin',
+          requestingCompany: 'OTHER_CO',
+        }),
+      /Unauthorized/
+    );
   });
 });
 

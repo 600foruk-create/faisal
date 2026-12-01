@@ -896,8 +896,33 @@ function mysql_authenticate_user(PDO $pdo, string $username, string $password): 
     return cast_user($row);
 }
 
+function ensure_products_hs_code_column(PDO $pdo): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (is_sqlite_pdo($pdo)) {
+            $cols = $pdo->query('PRAGMA table_info(products)')->fetchAll(PDO::FETCH_ASSOC);
+            $has = false;
+            foreach ($cols as $col) {
+                if (($col['name'] ?? '') === 'hs_code') { $has = true; break; }
+            }
+            if (!$has) {
+                $pdo->exec("ALTER TABLE products ADD COLUMN hs_code TEXT NOT NULL DEFAULT '3917.2390'");
+            }
+        } else {
+            $cols = $pdo->query("SHOW COLUMNS FROM products LIKE 'hs_code'")->fetchAll();
+            if (empty($cols)) {
+                $pdo->exec("ALTER TABLE products ADD COLUMN hs_code VARCHAR(32) NOT NULL DEFAULT '3917.2390'");
+            }
+        }
+    } catch (Throwable $e) {}
+}
+
 function mysql_get_products(PDO $pdo, array $options = []): array
 {
+    ensure_products_hs_code_column($pdo);
     $branchId = $options['branchId'] ?? null;
     $search = trim((string)($options['search'] ?? ''));
     $category = (string)($options['category'] ?? '');
@@ -938,7 +963,7 @@ function mysql_get_products(PDO $pdo, array $options = []): array
     }
 
     if ($branchId) {
-        $sql = "SELECT p.id, p.sku, p.barcode, p.name, p.category, p.unit,
+        $sql = "SELECT p.id, p.sku, p.barcode, p.name, p.category, p.unit, p.hs_code,
                        p.sale_price, p.cost_price, p.tax_rate, p.is_active,
                        COALESCE(bi.stock_qty, 0) AS stock_qty
                 FROM products p
@@ -955,7 +980,7 @@ function mysql_get_products(PDO $pdo, array $options = []): array
         return $rows;
     }
 
-    $sql = "SELECT p.id, p.sku, p.barcode, p.name, p.category, p.unit,
+    $sql = "SELECT p.id, p.sku, p.barcode, p.name, p.category, p.unit, p.hs_code,
                    p.sale_price, p.cost_price, p.tax_rate, p.is_active,
                    COALESCE(SUM(bi.stock_qty), 0) AS stock_qty
             FROM products p
@@ -975,6 +1000,7 @@ function mysql_get_products(PDO $pdo, array $options = []): array
 
 function mysql_save_product(PDO $pdo, array $input): array
 {
+    ensure_products_hs_code_column($pdo);
     $now = date('Y-m-d H:i:s');
     $mainCat = trim((string)($input['main_category'] ?? ''));
     $subCat = trim((string)($input['sub_category'] ?? ''));
@@ -983,6 +1009,7 @@ function mysql_save_product(PDO $pdo, array $input): array
     } else {
         $cat = $subCat ?: ($mainCat ?: (trim((string)($input['category'] ?? 'General')) ?: 'General'));
     }
+    $hsCode = trim((string)($input['hs_code'] ?? '')) ?: '3917.2390';
 
     $pdo->beginTransaction();
     try {
@@ -990,7 +1017,7 @@ function mysql_save_product(PDO $pdo, array $input): array
         if ($productId) {
             $stmt = $pdo->prepare(
                 'UPDATE products
-                 SET sku = ?, barcode = ?, name = ?, category = ?, unit = ?,
+                 SET sku = ?, barcode = ?, name = ?, category = ?, unit = ?, hs_code = ?,
                      sale_price = ?, cost_price = ?, tax_rate = ?, is_active = ?
                  WHERE id = ?'
             );
@@ -1000,6 +1027,7 @@ function mysql_save_product(PDO $pdo, array $input): array
                 trim((string)$input['name']),
                 $cat,
                 trim((string)($input['unit'] ?? 'Pcs')) ?: 'Pcs',
+                $hsCode,
                 round_money((float)$input['sale_price']),
                 round_money((float)($input['cost_price'] ?? 0)),
                 round_money((float)$input['tax_rate']),
@@ -1008,8 +1036,8 @@ function mysql_save_product(PDO $pdo, array $input): array
             ]);
         } else {
             $stmt = $pdo->prepare(
-                'INSERT INTO products (sku, barcode, name, category, unit, sale_price, cost_price, tax_rate, is_active, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)'
+                'INSERT INTO products (sku, barcode, name, category, unit, hs_code, sale_price, cost_price, tax_rate, is_active, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)'
             );
             $stmt->execute([
                 trim((string)$input['sku']),
@@ -1017,6 +1045,7 @@ function mysql_save_product(PDO $pdo, array $input): array
                 trim((string)$input['name']),
                 $cat,
                 trim((string)($input['unit'] ?? 'Pcs')) ?: 'Pcs',
+                $hsCode,
                 round_money((float)$input['sale_price']),
                 round_money((float)($input['cost_price'] ?? 0)),
                 round_money((float)$input['tax_rate']),
@@ -1738,6 +1767,24 @@ function mysql_submit_invoice_to_fbr(PDO $pdo, int $invoiceId, bool $simulateOff
         $refUsin = $oStmt->fetchColumn() ?: null;
     }
 
+    $pctCodesByProductId = [];
+    try {
+        ensure_products_hs_code_column($pdo);
+        $productIds = array_values(array_unique(array_filter(array_map(static function (array $it): int {
+            return (int)($it['product_id'] ?? 0);
+        }, $detail['items']))));
+        if (!empty($productIds)) {
+            $placeholders = implode(',', array_fill(0, count($productIds), '?'));
+            $pStmt = $pdo->prepare("SELECT id, hs_code FROM products WHERE id IN ({$placeholders})");
+            $pStmt->execute($productIds);
+            foreach ($pStmt->fetchAll() as $pRow) {
+                if (!empty($pRow['hs_code'])) {
+                    $pctCodesByProductId[(int)$pRow['id']] = (string)$pRow['hs_code'];
+                }
+            }
+        }
+    } catch (Throwable $e) {}
+
     $payload = build_fbr_invoice_payload(
         $detail,
         $detail['items'],
@@ -1745,7 +1792,8 @@ function mysql_submit_invoice_to_fbr(PDO $pdo, int $invoiceId, bool $simulateOff
         (string)($customer['phone'] ?? ''),
         (string)($customer['cnic'] ?? ''),
         (string)($customer['ntn'] ?? ''),
-        $refUsin ? (string)$refUsin : null
+        $refUsin ? (string)$refUsin : null,
+        $pctCodesByProductId
     );
 
     $res = dispatch_to_fbr((string)$terminal['fbr_mode'], (string)$terminal['fbr_token'], $payload, $simulateOffline);
@@ -2634,6 +2682,54 @@ function mysql_save_branch_and_terminal(PDO $pdo, array $input): array
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
     }
+
+    return mysql_get_branches_with_terminals($pdo);
+}
+
+function mysql_update_terminal_fbr(PDO $pdo, array $input): array
+{
+    ensure_branches_company_column($pdo);
+    $terminalId = (int)($input['terminalId'] ?? 0);
+    if ($terminalId <= 0) {
+        throw new RuntimeException('Valid POS terminal ID is required.');
+    }
+
+    $stmt = $pdo->prepare(
+        'SELECT t.id, b.company_code
+         FROM pos_terminals t
+         JOIN branches b ON b.id = t.branch_id
+         WHERE t.id = ?'
+    );
+    $stmt->execute([$terminalId]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        throw new RuntimeException('POS Terminal not found.');
+    }
+
+    $reqRole = strtoupper(trim((string)($input['requestingRole'] ?? '')));
+    $reqUser = strtolower(trim((string)($input['requestingUser'] ?? '')));
+    $reqCompany = strtoupper(trim((string)($input['requestingCompany'] ?? '')));
+    $isSuperAdmin = ($reqRole === 'SUPER_ADMIN' || $reqUser === 'faisal' || $reqUser === 'admin');
+    if (!$isSuperAdmin && $reqCompany !== '') {
+        $targetCompany = strtoupper(trim((string)($row['company_code'] ?? 'SEASTONE')));
+        if ($targetCompany !== $reqCompany) {
+            throw new RuntimeException('Unauthorized: You can only configure FBR credentials for your own company terminals.');
+        }
+    }
+
+    $cleanPosId = trim((string)($input['fbrPosId'] ?? ''));
+    if ($cleanPosId === '') {
+        throw new RuntimeException('FBR POS ID is required.');
+    }
+    $cleanToken = trim((string)($input['fbrToken'] ?? ''));
+    $mode = strtoupper(trim((string)($input['fbrMode'] ?? 'MOCK')));
+    if (!in_array($mode, ['MOCK', 'SANDBOX', 'PRODUCTION'], true)) {
+        $mode = 'MOCK';
+    }
+
+    $pdo->prepare(
+        'UPDATE pos_terminals SET fbr_pos_id = ?, fbr_token = ?, fbr_mode = ? WHERE id = ?'
+    )->execute([$cleanPosId, $cleanToken, $mode, $terminalId]);
 
     return mysql_get_branches_with_terminals($pdo);
 }
